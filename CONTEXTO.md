@@ -385,3 +385,6 @@ Alojada en **Neon** (`cruceroE11-db`, región Oregon) y conectada vía `DATABASE
 - **`public/index.html`:** Refinada paleta editorial Sierra Madre con gradientes marítimos en sidebar y botones, sombras suaves en tarjetas, tabla con encabezados contrastados y hover, y panel resumen con borde superior dorado.
 - **Estado general:** Completados todos los puntos de la lista (normalización de BD en 14 tablas, cabinas `C2S3` con Upgrade automático a Banco, equipaje pieza por pieza sin kilos, formato `FR011` completo, Swagger v1.5.0 y prueba familiar E2E en vivo).
 
+### Actualización de Marca a Crucero Mouse
+- **Branding:** Actualizado título, interfaz (`public/index.html`), Formato FR011, Pase QR, Swagger (`docs/swagger.json`) y `render.yaml` a **Crucero Mouse**.
+- **URL Activa en Render:** Verificar arriba en el dashboard de Render si el dominio activo quedó en `https://onrender.com` o conservó `https://onrender.com` para compartir el link definitivo en el grupo.

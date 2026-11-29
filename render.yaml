@@ -1,6 +1,7 @@
 services:
   - type: web
-    name: sierra-madre-checkin
+    name: crucero-mouse-checkin
+
     runtime: docker
     plan: free
     region: oregon
