@@ -1,10 +1,11 @@
 ﻿{
   "openapi": "3.0.0",
-    "info": {
+      "info": {
     "title": "Sierra Madre Check-In API",
-    "version": "1.4.0",
-    "description": "Microservicio de Check-in y Check-out (Equipo 11) respaldado por PostgreSQL (16 tablas oficiales PR11) con Adaptador Tolerante (ACL) alineado a la Matriz de Conectividad CRUCERO MOUSE (Reservaciones, Cabinas, Banco, Equipaje y Embarque)."
+    "version": "1.5.0",
+    "description": "Microservicio de Check-in y Check-out (Equipo 11) respaldado por PostgreSQL en Neon (14 tablas normalizadas + ACL JSONB) alineado a la Matriz de Conectividad CRUCERO MOUSE (E1 Banco, E5 Reservaciones, E9 Equipaje/Embarque y E10 Cabinas), con soporte grupal/familiar y cobro automático de upgrades."
   },
+
   "servers": [
     {
       "url": "https://onrender.com",
@@ -187,46 +188,49 @@
         "responses": { "200": { "description": "Lista de cabinas" } }
       }
     },
-    "/api/check-in/cabin": {
+        "/api/check-in/cabin": {
       "post": {
-        "summary": "Asignar Cabina (ST06)",
-        "description": "Consulta disponibilidad al microservicio de Cabinas, registra en Solicitud_cabina y actualiza Registro_checkin.",
+        "summary": "Asignar Cabina Normalizada (ST06 · Interfaz 7 DISPONIBILIDAD_CABINAS + Upgrade a Banco)",
+        "description": "Consulta disponibilidad a E10 Cabinas (con Fallback), asigna la cabina a todo el grupo familiar (codigo_grupo) y si la categoría elegida (ej. C2S3 = Cubierta 2 Suite 3) supera el paquete contratado, registra un cargo extra y dispara la transacción a E1 Banco (DATOS_TRANS).",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
+                "required": ["checkInId", "cabinId"],
                 "properties": {
                   "checkInId": { "type": "integer", "example": 1 },
-                  "cabinId": { "type": "string", "example": "C-104" }
+                  "cabinId": { "type": "string", "example": "C2S3" },
+                  "forceUpgrade": { "type": "boolean", "example": false }
                 }
               }
             }
           }
         },
         "responses": {
-          "200": { "description": "Cabina asignada" },
-          "409": { "description": "Cabina no disponible" }
+          "200": { "description": "Cabina asignada (y cobro de Upgrade enviado a Banco si aplica)" },
+          "409": { "description": "Cabina no disponible o en mantenimiento" }
         }
       }
     },
-        "/api/check-in/luggage": {
+
+    "/api/check-in/luggage": {
       "post": {
-        "summary": "Registrar Equipaje (ST07 · Interfaz 10 DATOS_PASAJERO sin kilos a E9)",
-        "description": "Valida límite VIP, guarda piezas individuales en Envio_equipaje / Pieza_equipaje y notifica a E9 Equipaje sin peso en kilos.",
+        "summary": "Registrar Equipaje Pieza por Pieza (ST07 · Interfaz 10 DATOS_PASAJERO sin kilos a E9)",
+        "description": "Guarda el desglose pieza por pieza en Envio_equipaje.detalle_piezas (JSONB) y envía los 7 campos oficiales de DATOS_PASAJERO + detalle de piezas hacia E9 Equipaje/Embarque sin peso en kilos.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["checkInId", "bagCount", "totalWeightKg"],
+                "required": ["checkInId", "bagCount"],
                 "properties": {
                   "checkInId": { "type": "integer", "example": 1 },
                   "bagCount": { "type": "integer", "example": 2 },
-                  "totalWeightKg": { "type": "number", "example": 18 },
-                  "isVip": { "type": "boolean", "example": true },
+                  "totalWeightKg": { "type": "number", "example": 0 },
+                  "isVip": { "type": "boolean", "example": false },
                   "pieces": {
                     "type": "array",
                     "items": {
@@ -243,8 +247,36 @@
           }
         },
         "responses": {
-          "200": { "description": "Equipaje registrado y notificado a E9" },
-          "422": { "description": "ERR_LUGGAGE_LIMIT (Excede límite)" }
+          "200": { "description": "Equipaje registrado y notificado a E9 sin kilos" }
+        }
+      }
+    },
+    "/api/check-in/emb-update": {
+      "post": {
+        "summary": "Recibir Actualización de Equipaje / Embarque (Evento EMB - CHK · Interfaz 10 DATOS_PASAJERO)",
+        "description": "Endpoint receptor para E9 (Control de Equipaje / Embarque). Actualiza estado_embarque, hora_recepcion_ext y payload_externo en Registro_checkin y Envio_equipaje.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id_cabina": { "type": "string", "example": "C2S3" },
+                  "horaRecepcion": { "type": "string", "format": "date-time", "example": "2026-12-01T14:30:00Z" },
+                  "noReservacion": { "type": "string", "example": "RSV-FAM-01" },
+                  "nombreCompleto": { "type": "string", "example": "Carlos Ruiz" },
+                  "tipoEquipaje": { "type": "string", "example": "2 pieza(s): [Documentada] Maleta rígida azul" },
+                  "estado": { "type": "string", "example": "Entregado en Cabina" },
+                  "id_cliente": { "type": "string", "example": "CLI-1001" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Estado de embarque / equipaje actualizado en Neon" },
+          "404": { "description": "Registro de check-in no encontrado" }
         }
       }
     },

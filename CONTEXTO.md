@@ -362,3 +362,17 @@ Alojada en **Neon** (`cruceroE11-db`, región Oregon) y conectada vía `DATABASE
 - **BD Neon (14 tablas limpias):** Eliminadas `pieza_equipaje` y `reporte_error_equipaje`; detalle migrado a `envio_equipaje.detalle_piezas` (`JSONB`). Ampliados `num_reservacion` (`VARCHAR(60)`) y `num_cabina` (`VARCHAR(40)`), y agregadas columnas familiares (`codigo_grupo`, `es_titular`, `parentesco`) y de sincronización (`fecha_actualizacion`, `hora_recepcion_ext`, `estado_embarque`, `monto_aprobado_banco`).
 - **Backend y API:** Agregado endpoint receptor `POST /api/check-in/emb-update` (`EMB - CHK`), asignación familiar por grupo en `assignCabin`, `safeIsoDate()` para fechas externas y corrección de `result.rows[0]` en `processCheckout`.
 - **Frontend (`public/index.html`) y CI/CD:** Tabla principal con badges familiares sin duplicar montos, detalle por pieza sin kilos en Paso 3, `generarFR011()` corregido y 10/10 tests aprobados en `main`.
+
+### Actualización Integral: Cabinas Normalizadas + Upgrade a Banco, Equipaje Pieza por Pieza y FR011 Completo
+- **Backend (`src/services/checkin.service.js`, `checkin.controller.js`, `checkin.route.js`):**
+  - Implementada nomenclatura normalizada de cabina (`C2S3` = Cubierta 2 Suite 3) en `assignCabin`, detectando upgrades respecto al `Paquete` de Reservaciones y ejecutando cobro automático hacia Banco (`DATOS_TRANS`) con registro en `cargo` y `deposito`.
+  - Eliminado límite artificial de kilos/VIP en `registerLuggage` y enriquecido `getAllReservations`, `getCabins` y `getBoardingPassData` (QR) con todos los campos normalizados.
+  - Agregado receptor `POST /api/check-in/emb-update` (`EMB - CHK`) y soporte familiar agrupado (`codigo_grupo`, `es_titular`, `parentesco`).
+- **Frontend (`public/index.html`):**
+  - Integrado selector de cabinas normalizadas con alerta de Upgrade + folio de Banco, constructor interactivo pieza por pieza de equipaje (`+ Agregar Pieza` / `Quitar`, sin kilos), tarjeta enmascarada `•••• 1234` y formato imprimible `FR011` + ticket QR completos.
+
+### Actualización de Documentación Swagger (`docs/swagger.json` v1.5.0)
+- **`docs/swagger.json`:**
+  - Actualizada descripción general a las 14 tablas normalizadas en Neon y soporte familiar.
+  - Documentado endpoint receptor `POST /api/check-in/emb-update` (Evento `EMB - CHK · Interfaz 10 DATOS_PASAJERO` desde E9).
+  - Actualizados esquemas y ejemplos de `POST /api/check-in/cabin` (nomenclatura `C2S3` + Upgrade con cargo a Banco) y `POST /api/check-in/luggage` (equipaje pieza por pieza sin kilos).
