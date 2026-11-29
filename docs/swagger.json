@@ -12,12 +12,28 @@
       "description": "Servidor Activo (Render / Local)"
     },
 
-    {
+        {
       "url": "http://localhost:3000",
       "description": "Servidor Local"
     }
   ],
+    "tags": [
+    {
+      "name": "Operaciones Check-in (E11)",
+      "description": "Endpoints internos de nuestro microservicio: consultas a Neon, inicio de check-in, QR y pase de abordar."
+    },
+    {
+      "name": "Entradas · Webhooks hacia Check-in",
+      "description": "Endpoints donde otros equipos (Reservaciones y Equipaje/Embarque) nos envían datos."
+    },
+    {
+      "name": "Salidas · Integraciones Externas",
+      "description": "Operaciones donde Check-in envía datos a Reservaciones, Cabinas, Equipaje y Banco."
+    }
+  ],
+
   "paths": {
+
     "/api/check-in/reservations": {
       "get": {
         "summary": "Listar Reservaciones Registradas en PostgreSQL",
