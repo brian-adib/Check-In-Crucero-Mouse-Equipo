@@ -8,8 +8,8 @@
 
   "servers": [
     {
-      "url": "https://onrender.com",
-      "description": "Servidor de Producción (Render)"
+      "url": "/",
+      "description": "Servidor Activo (Render / Local)"
     },
 
     {
