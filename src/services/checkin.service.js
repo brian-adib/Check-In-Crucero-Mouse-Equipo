@@ -266,10 +266,11 @@ export const getAllReservations = async () => {
       c.id_cabina, c.num_cabina, c.categoria_tipo, c.estado AS estado_cabina,
       rc.id_registro AS id_checkin, rc.estado AS estado_checkin, rc.estado_embarque, rc.qr_payload,
       (SELECT ee.detalle_piezas FROM Envio_equipaje ee WHERE ee.id_registro = rc.id_registro ORDER BY ee.id_envio DESC LIMIT 1) AS detalle_piezas
-    FROM Reservacion r
+        FROM Reservacion r
     JOIN Pasajero p ON r.id_pasajero = p.id_pasajero
-    LEFT JOIN Cabina c ON r.id_cabina = c.id_cabina
     LEFT JOIN Registro_checkin rc ON r.id_reservacion = rc.id_reservacion
+    LEFT JOIN Cabina c ON COALESCE(rc.id_cabina, r.id_cabina) = c.id_cabina
+
     ORDER BY r.id_reservacion DESC
   `);
   return result.rows;

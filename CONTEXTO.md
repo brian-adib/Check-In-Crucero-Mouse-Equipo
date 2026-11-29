@@ -376,3 +376,8 @@ Alojada en **Neon** (`cruceroE11-db`, región Oregon) y conectada vía `DATABASE
   - Actualizada descripción general a las 14 tablas normalizadas en Neon y soporte familiar.
   - Documentado endpoint receptor `POST /api/check-in/emb-update` (Evento `EMB - CHK · Interfaz 10 DATOS_PASAJERO` desde E9).
   - Actualizados esquemas y ejemplos de `POST /api/check-in/cabin` (nomenclatura `C2S3` + Upgrade con cargo a Banco) y `POST /api/check-in/luggage` (equipaje pieza por pieza sin kilos).
+
+### Visualización de Cabina Asignada en Tabla Principal y Prueba Familiar E2E
+- **Prueba en vivo completada:** Validado flujo completo de grupo familiar (`RSV-FAM-LIVE-01`, 3 pasajeros), asignación de cabina normalizada `C2S3` con cargo automático de Upgrade hacia Banco (`DATOS_TRANS` + Fallback), registro de equipaje pieza por pieza sin kilos y exportación de `FR011`.
+- **`src/services/checkin.service.js`:** Actualizado `JOIN` en `getAllReservations` con `COALESCE(rc.id_cabina, r.id_cabina)` para reflejar inmediatamente la cabina asignada en la tabla principal.
+
