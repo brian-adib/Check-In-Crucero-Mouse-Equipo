@@ -1,23 +1,21 @@
 {
   "openapi": "3.0.0",
-      "info": {
+  "info": {
     "title": "Sierra Madre Check-In API",
     "version": "1.5.0",
     "description": "Microservicio de Check-in y Check-out (Equipo 11) respaldado por PostgreSQL en Neon (14 tablas normalizadas + ACL JSONB) alineado a la Matriz de Conectividad CRUCERO MOUSE (E1 Banco, E5 Reservaciones, E9 Equipaje/Embarque y E10 Cabinas), con soporte grupal/familiar y cobro automático de upgrades."
   },
-
   "servers": [
     {
       "url": "/",
       "description": "Servidor Activo (Render / Local)"
     },
-
-        {
+    {
       "url": "http://localhost:3000",
       "description": "Servidor Local"
     }
   ],
-    "tags": [
+  "tags": [
     {
       "name": "Operaciones Check-in (E11)",
       "description": "Endpoints internos de nuestro microservicio: consultas a Neon, inicio de check-in, QR y pase de abordar."
@@ -31,9 +29,7 @@
       "description": "Operaciones donde Check-in envía datos a Reservaciones, Cabinas, Equipaje y Banco."
     }
   ],
-
   "paths": {
-
     "/api/check-in/reservations": {
       "get": {
         "summary": "Listar Reservaciones Registradas en PostgreSQL",
@@ -46,22 +42,59 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "success": { "type": "boolean", "example": true },
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
                     "data": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
-                          "id_reservacion": { "type": "integer", "example": 1 },
-                          "num_reservacion": { "type": "string", "example": "RSV-FAM-01" },
-                          "fecha_embarque": { "type": "string", "format": "date", "example": "2026-12-01" },
-                          "fecha_desembarque": { "type": "string", "format": "date", "example": "2026-12-08" },
-                          "estado_reservacion": { "type": "string", "example": "Vigente" },
-                          "id_pasajero": { "type": "integer", "example": 1 },
-                          "nombre_completo": { "type": "string", "example": "Carlos Ruiz" },
-                          "num_cabina": { "type": "string", "example": "C-104" },
-                          "id_checkin": { "type": "integer", "nullable": true, "example": 101 },
-                          "estado_checkin": { "type": "string", "nullable": true, "example": "En proceso" }
+                          "id_reservacion": {
+                            "type": "integer",
+                            "example": 1
+                          },
+                          "num_reservacion": {
+                            "type": "string",
+                            "example": "RSV-FAM-01"
+                          },
+                          "fecha_embarque": {
+                            "type": "string",
+                            "format": "date",
+                            "example": "2026-12-01"
+                          },
+                          "fecha_desembarque": {
+                            "type": "string",
+                            "format": "date",
+                            "example": "2026-12-08"
+                          },
+                          "estado_reservacion": {
+                            "type": "string",
+                            "example": "Vigente"
+                          },
+                          "id_pasajero": {
+                            "type": "integer",
+                            "example": 1
+                          },
+                          "nombre_completo": {
+                            "type": "string",
+                            "example": "Carlos Ruiz"
+                          },
+                          "num_cabina": {
+                            "type": "string",
+                            "example": "C-104"
+                          },
+                          "id_checkin": {
+                            "type": "integer",
+                            "nullable": true,
+                            "example": 101
+                          },
+                          "estado_checkin": {
+                            "type": "string",
+                            "nullable": true,
+                            "example": "En proceso"
+                          }
                         }
                       }
                     }
@@ -70,9 +103,12 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "Operaciones Check-in (E11)"
+        ]
       },
-            "post": {
+      "post": {
         "summary": "Recibir Reservación Externa (Interfaz 8 RSV_VENDIDA + ACL)",
         "description": "Endpoint receptor para E5 Reservaciones. Acepta los 14 campos de la Matriz CRUCERO MOUSE, los 3 objetos de MongoDB (reservacion, cliente, viaje) o arreglos de pasajeros.",
         "requestBody": {
@@ -82,29 +118,86 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "Folio_reservacion": { "type": "string", "example": "RSV-FAM-01" },
-                  "Id_cliente": { "type": "string", "example": "CLI-1001" },
-                  "Id_cabina": { "type": "string", "example": "C-104" },
-                  "Id_evento/Id_tour": { "type": "string", "example": "TOUR-2026-01" },
-                  "Nombre_viaje": { "type": "string", "example": "Crucero Mouse Caribe" },
-                  "Fecha_salida": { "type": "string", "format": "date", "example": "2026-12-01" },
-                  "Fecha_regreso": { "type": "string", "format": "date", "example": "2026-12-08" },
-                  "Paquete": { "type": "string", "example": "Suite Oceanview" },
-                  "Num_huespedes": { "type": "integer", "example": 2 },
-                  "Estatus": { "type": "string", "example": "Vigente" },
-                  "Total": { "type": "number", "example": 12500 },
-                  "Fecha_emision": { "type": "string", "example": "2026-11-27" },
-                  "Num_tarj": { "type": "string", "example": "4532015112834242" },
+                  "Folio_reservacion": {
+                    "type": "string",
+                    "example": "RSV-FAM-01"
+                  },
+                  "Id_cliente": {
+                    "type": "string",
+                    "example": "CLI-1001"
+                  },
+                  "Id_cabina": {
+                    "type": "string",
+                    "example": "C-104"
+                  },
+                  "Id_evento/Id_tour": {
+                    "type": "string",
+                    "example": "TOUR-2026-01"
+                  },
+                  "Nombre_viaje": {
+                    "type": "string",
+                    "example": "Crucero Mouse Caribe"
+                  },
+                  "Fecha_salida": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-12-01"
+                  },
+                  "Fecha_regreso": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-12-08"
+                  },
+                  "Paquete": {
+                    "type": "string",
+                    "example": "Suite Oceanview"
+                  },
+                  "Num_huespedes": {
+                    "type": "integer",
+                    "example": 2
+                  },
+                  "Estatus": {
+                    "type": "string",
+                    "example": "Vigente"
+                  },
+                  "Total": {
+                    "type": "number",
+                    "example": 12500
+                  },
+                  "Fecha_emision": {
+                    "type": "string",
+                    "example": "2026-11-27"
+                  },
+                  "Num_tarj": {
+                    "type": "string",
+                    "example": "4532015112834242"
+                  },
                   "pasajeros": {
                     "type": "array",
                     "items": {
                       "type": "object",
                       "properties": {
-                        "nombre_completo": { "type": "string", "example": "Carlos Ruiz" },
-                        "fecha_nacimiento": { "type": "string", "format": "date", "example": "1988-04-12" },
-                        "telefono": { "type": "string", "example": "6621234567" },
-                        "correo": { "type": "string", "example": "carlos@correo.com" },
-                        "nacionalidad": { "type": "string", "example": "Mexicana" }
+                        "nombre_completo": {
+                          "type": "string",
+                          "example": "Carlos Ruiz"
+                        },
+                        "fecha_nacimiento": {
+                          "type": "string",
+                          "format": "date",
+                          "example": "1988-04-12"
+                        },
+                        "telefono": {
+                          "type": "string",
+                          "example": "6621234567"
+                        },
+                        "correo": {
+                          "type": "string",
+                          "example": "carlos@correo.com"
+                        },
+                        "nacionalidad": {
+                          "type": "string",
+                          "example": "Mexicana"
+                        }
                       }
                     }
                   }
@@ -113,11 +206,17 @@
             }
           }
         },
-
         "responses": {
-          "201": { "description": "ReservaciÃ³n y pasajeros registrados en PostgreSQL" },
-          "400": { "description": "Falta identificador de reservaciÃ³n" }
-        }
+          "201": {
+            "description": "ReservaciÃ³n y pasajeros registrados en PostgreSQL"
+          },
+          "400": {
+            "description": "Falta identificador de reservaciÃ³n"
+          }
+        },
+        "tags": [
+          "Entradas · Webhooks hacia Check-in"
+        ]
       }
     },
     "/api/check-in/initiate": {
@@ -131,17 +230,29 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "groupCode": { "type": "string", "example": "RSV-FAM-01" }
+                  "groupCode": {
+                    "type": "string",
+                    "example": "RSV-FAM-01"
+                  }
                 }
               }
             }
           }
         },
         "responses": {
-          "201": { "description": "Check-in iniciado exitosamente" },
-          "404": { "description": "ReservaciÃ³n no encontrada" },
-          "422": { "description": "Menores sin adulto acompaÃ±ante" }
-        }
+          "201": {
+            "description": "Check-in iniciado exitosamente"
+          },
+          "404": {
+            "description": "ReservaciÃ³n no encontrada"
+          },
+          "422": {
+            "description": "Menores sin adulto acompaÃ±ante"
+          }
+        },
+        "tags": [
+          "Operaciones Check-in (E11)"
+        ]
       }
     },
     "/api/check-in/confirm-reservation": {
@@ -155,19 +266,29 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "checkInId": { "type": "integer", "example": 1 }
+                  "checkInId": {
+                    "type": "integer",
+                    "example": 1
+                  }
                 }
               }
             }
           }
         },
         "responses": {
-          "200": { "description": "ReservaciÃ³n confirmada" },
-          "400": { "description": "Rechazado por Reservaciones" }
-        }
+          "200": {
+            "description": "ReservaciÃ³n confirmada"
+          },
+          "400": {
+            "description": "Rechazado por Reservaciones"
+          }
+        },
+        "tags": [
+          "Salidas · Integraciones Externas"
+        ]
       }
     },
-        "/api/check-in/pay": {
+    "/api/check-in/pay": {
       "post": {
         "summary": "Procesar Pago de Check-in (ST04 · Interfaces 1 y 2 DATOS_TRANS/EDO_TRANS)",
         "description": "Envía el cargo a E1 Banco (recuperando ultimos4_tarj e id_cliente_externo si se omiten) y registra en cargo, cobro, deposito y comprobante.",
@@ -177,34 +298,68 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["checkInId", "amount"],
+                "required": [
+                  "checkInId",
+                  "amount"
+                ],
                 "properties": {
-                  "checkInId": { "type": "integer", "example": 1 },
-                  "amount": { "type": "number", "example": 150 },
-                  "documentNumber": { "type": "string", "example": "4532015112830366" },
-                  "ctaDest": { "type": "string", "example": "CLI-1001" },
-                  "nomCompleto": { "type": "string", "example": "Carlos Ruiz" },
-                  "cvv": { "type": "string", "example": "123" }
+                  "checkInId": {
+                    "type": "integer",
+                    "example": 1
+                  },
+                  "amount": {
+                    "type": "number",
+                    "example": 150
+                  },
+                  "documentNumber": {
+                    "type": "string",
+                    "example": "4532015112830366"
+                  },
+                  "ctaDest": {
+                    "type": "string",
+                    "example": "CLI-1001"
+                  },
+                  "nomCompleto": {
+                    "type": "string",
+                    "example": "Carlos Ruiz"
+                  },
+                  "cvv": {
+                    "type": "string",
+                    "example": "123"
+                  }
                 }
               }
             }
           }
         },
         "responses": {
-          "200": { "description": "Pago procesado y comprobante emitido" },
-          "402": { "description": "Pago rechazado por Banco" }
-        }
+          "200": {
+            "description": "Pago procesado y comprobante emitido"
+          },
+          "402": {
+            "description": "Pago rechazado por Banco"
+          }
+        },
+        "tags": [
+          "Salidas · Integraciones Externas"
+        ]
       }
     },
-
     "/api/check-in/cabins": {
       "get": {
         "summary": "Listar Cabinas",
         "description": "Devuelve las cabinas registradas en la tabla Cabina.",
-        "responses": { "200": { "description": "Lista de cabinas" } }
+        "responses": {
+          "200": {
+            "description": "Lista de cabinas"
+          }
+        },
+        "tags": [
+          "Operaciones Check-in (E11)"
+        ]
       }
     },
-        "/api/check-in/cabin": {
+    "/api/check-in/cabin": {
       "post": {
         "summary": "Asignar Cabina Normalizada (ST06 · Interfaz 7 DISPONIBILIDAD_CABINAS + Upgrade a Banco)",
         "description": "Consulta disponibilidad a E10 Cabinas (con Fallback), asigna la cabina a todo el grupo familiar (codigo_grupo) y si la categoría elegida (ej. C2S3 = Cubierta 2 Suite 3) supera el paquete contratado, registra un cargo extra y dispara la transacción a E1 Banco (DATOS_TRANS).",
@@ -214,23 +369,41 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["checkInId", "cabinId"],
+                "required": [
+                  "checkInId",
+                  "cabinId"
+                ],
                 "properties": {
-                  "checkInId": { "type": "integer", "example": 1 },
-                  "cabinId": { "type": "string", "example": "C2S3" },
-                  "forceUpgrade": { "type": "boolean", "example": false }
+                  "checkInId": {
+                    "type": "integer",
+                    "example": 1
+                  },
+                  "cabinId": {
+                    "type": "string",
+                    "example": "C2S3"
+                  },
+                  "forceUpgrade": {
+                    "type": "boolean",
+                    "example": false
+                  }
                 }
               }
             }
           }
         },
         "responses": {
-          "200": { "description": "Cabina asignada (y cobro de Upgrade enviado a Banco si aplica)" },
-          "409": { "description": "Cabina no disponible o en mantenimiento" }
-        }
+          "200": {
+            "description": "Cabina asignada (y cobro de Upgrade enviado a Banco si aplica)"
+          },
+          "409": {
+            "description": "Cabina no disponible o en mantenimiento"
+          }
+        },
+        "tags": [
+          "Salidas · Integraciones Externas"
+        ]
       }
     },
-
     "/api/check-in/luggage": {
       "post": {
         "summary": "Registrar Equipaje Pieza por Pieza (ST07 · Interfaz 10 DATOS_PASAJERO sin kilos a E9)",
@@ -241,19 +414,40 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["checkInId", "bagCount"],
+                "required": [
+                  "checkInId",
+                  "bagCount"
+                ],
                 "properties": {
-                  "checkInId": { "type": "integer", "example": 1 },
-                  "bagCount": { "type": "integer", "example": 2 },
-                  "totalWeightKg": { "type": "number", "example": 0 },
-                  "isVip": { "type": "boolean", "example": false },
+                  "checkInId": {
+                    "type": "integer",
+                    "example": 1
+                  },
+                  "bagCount": {
+                    "type": "integer",
+                    "example": 2
+                  },
+                  "totalWeightKg": {
+                    "type": "number",
+                    "example": 0
+                  },
+                  "isVip": {
+                    "type": "boolean",
+                    "example": false
+                  },
                   "pieces": {
                     "type": "array",
                     "items": {
                       "type": "object",
                       "properties": {
-                        "tipo": { "type": "string", "example": "Documentada" },
-                        "descripcion": { "type": "string", "example": "Maleta rígida azul" }
+                        "tipo": {
+                          "type": "string",
+                          "example": "Documentada"
+                        },
+                        "descripcion": {
+                          "type": "string",
+                          "example": "Maleta rígida azul"
+                        }
                       }
                     }
                   }
@@ -263,8 +457,13 @@
           }
         },
         "responses": {
-          "200": { "description": "Equipaje registrado y notificado a E9 sin kilos" }
-        }
+          "200": {
+            "description": "Equipaje registrado y notificado a E9 sin kilos"
+          }
+        },
+        "tags": [
+          "Salidas · Integraciones Externas"
+        ]
       }
     },
     "/api/check-in/emb-update": {
@@ -278,22 +477,51 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "id_cabina": { "type": "string", "example": "C2S3" },
-                  "horaRecepcion": { "type": "string", "format": "date-time", "example": "2026-12-01T14:30:00Z" },
-                  "noReservacion": { "type": "string", "example": "RSV-FAM-01" },
-                  "nombreCompleto": { "type": "string", "example": "Carlos Ruiz" },
-                  "tipoEquipaje": { "type": "string", "example": "2 pieza(s): [Documentada] Maleta rígida azul" },
-                  "estado": { "type": "string", "example": "Entregado en Cabina" },
-                  "id_cliente": { "type": "string", "example": "CLI-1001" }
+                  "id_cabina": {
+                    "type": "string",
+                    "example": "C2S3"
+                  },
+                  "horaRecepcion": {
+                    "type": "string",
+                    "format": "date-time",
+                    "example": "2026-12-01T14:30:00Z"
+                  },
+                  "noReservacion": {
+                    "type": "string",
+                    "example": "RSV-FAM-01"
+                  },
+                  "nombreCompleto": {
+                    "type": "string",
+                    "example": "Carlos Ruiz"
+                  },
+                  "tipoEquipaje": {
+                    "type": "string",
+                    "example": "2 pieza(s): [Documentada] Maleta rígida azul"
+                  },
+                  "estado": {
+                    "type": "string",
+                    "example": "Entregado en Cabina"
+                  },
+                  "id_cliente": {
+                    "type": "string",
+                    "example": "CLI-1001"
+                  }
                 }
               }
             }
           }
         },
         "responses": {
-          "200": { "description": "Estado de embarque / equipaje actualizado en Neon" },
-          "404": { "description": "Registro de check-in no encontrado" }
-        }
+          "200": {
+            "description": "Estado de embarque / equipaje actualizado en Neon"
+          },
+          "404": {
+            "description": "Registro de check-in no encontrado"
+          }
+        },
+        "tags": [
+          "Entradas · Webhooks hacia Check-in"
+        ]
       }
     },
     "/api/check-in/checkout": {
@@ -306,29 +534,64 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["checkInId"],
+                "required": [
+                  "checkInId"
+                ],
                 "properties": {
-                  "checkInId": { "type": "integer", "example": 1 },
-                  "documentNumber": { "type": "string", "example": "4532015112830366" },
-                  "ctaDest": { "type": "string", "example": "CLI-1001" },
-                  "cvv": { "type": "string", "example": "123" }
+                  "checkInId": {
+                    "type": "integer",
+                    "example": 1
+                  },
+                  "documentNumber": {
+                    "type": "string",
+                    "example": "4532015112830366"
+                  },
+                  "ctaDest": {
+                    "type": "string",
+                    "example": "CLI-1001"
+                  },
+                  "cvv": {
+                    "type": "string",
+                    "example": "123"
+                  }
                 }
               }
             }
           }
         },
-        "responses": { "200": { "description": "Check-out completado y cuenta cerrada" } }
+        "responses": {
+          "200": {
+            "description": "Check-out completado y cuenta cerrada"
+          }
+        },
+        "tags": [
+          "Salidas · Integraciones Externas"
+        ]
       }
     },
-
     "/api/check-in/boarding-pass/{id}": {
       "get": {
         "summary": "Ver Pase de Abordar",
         "description": "Muestra la vista HTML del pase de abordar del pasajero.",
         "parameters": [
-          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "example": 1 } }
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "example": 1
+            }
+          }
         ],
-        "responses": { "200": { "description": "HTML del pase de abordar" } }
+        "responses": {
+          "200": {
+            "description": "HTML del pase de abordar"
+          }
+        },
+        "tags": [
+          "Operaciones Check-in (E11)"
+        ]
       }
     },
     "/api/check-in/{id}/qr": {
@@ -336,9 +599,24 @@
         "summary": "Obtener Pase QR (SU02) y Notificar a Embarque (CHK-EMB)",
         "description": "Genera el cÃ³digo QR en Base64 que apunta al pase de abordar y envÃ­a el payload DATOS_PASAJERO al microservicio de Embarque configurado en BOARDING_URL.",
         "parameters": [
-          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "example": 1 } }
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "example": 1
+            }
+          }
         ],
-        "responses": { "200": { "description": "QR generado en Base64 y estado de sincronizaciÃ³n con Embarque" } }
+        "responses": {
+          "200": {
+            "description": "QR generado en Base64 y estado de sincronizaciÃ³n con Embarque"
+          }
+        },
+        "tags": [
+          "Operaciones Check-in (E11)"
+        ]
       }
     }
   },
@@ -347,12 +625,21 @@
       "ErrorResponse": {
         "type": "object",
         "properties": {
-          "success": { "type": "boolean", "example": false },
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
           "error": {
             "type": "object",
             "properties": {
-              "code": { "type": "string", "example": "ERR_AGE_REQUIREMENT" },
-              "message": { "type": "string", "example": "Minors require at least one adult." }
+              "code": {
+                "type": "string",
+                "example": "ERR_AGE_REQUIREMENT"
+              },
+              "message": {
+                "type": "string",
+                "example": "Minors require at least one adult."
+              }
             }
           }
         }
