@@ -458,10 +458,14 @@ export const processPayment = async (data) => {
       await client.query("INSERT INTO cuenta (id_registro, estado) VALUES ($1, 'Abierta') RETURNING id_cuenta", [idRegistro])
     ).rows[0].id_cuenta;
 
+    const conceptoCargo = String(data.descripcionCargo || 'Pago Check-in').slice(0, 150);
     const cargoRes = await client.query(
-      `INSERT INTO cargo (id_cuenta, descripcion, monto) VALUES ($1, data.descripcionCargo || 'Pago Check-in , $2) RETURNING id_cargo`,
-      [idCuenta, amount]
+      `INSERT INTO cargo (id_cuenta, concepto, monto, estado)
+       VALUES ($1, $2, $3, 'Pendiente')
+       RETURNING id_cargo`,
+      [idCuenta, conceptoCargo, amount]
     );
+
 
     const cobroRes = await client.query(
       `INSERT INTO cobro (id_cargo, forma_pago, ultimos4, monto) VALUES ($1, 'Tarjeta', $2, $3) RETURNING id_cobro`,

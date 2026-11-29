@@ -416,8 +416,9 @@ async function buscarEIniciarCheckin() {
     if (data.success) {
       const ids = Array.isArray(data.data.checkInIds) ? data.data.checkInIds : [data.data.checkInIds];
       currentCheckInId = Number(ids[0]);
-      const match = RESERVACIONES_CACHE.find(r => r.num_reservacion === code || r.codigo_grupo === code || r.num_reservacion.startsWith(code + '-'));
-      logTrace("ST01", `201 Created · Reserva ${code} iniciada (${ids.length} pax · ID activo: ${currentCheckInId})`, "OK");
+            const candidatos = RESERVACIONES_CACHE.filter(r => r.num_reservacion === code || r.codigo_grupo === code || r.num_reservacion.startsWith(code + '-'));
+      const match = candidatos.find(r => r.es_titular !== false) || candidatos;
+logTrace("ST01", `201 Created · Reserva ${code} iniciada (${ids.length} pax · ID activo: ${currentCheckInId})`, "OK");
 
       W = {
         id: code,
