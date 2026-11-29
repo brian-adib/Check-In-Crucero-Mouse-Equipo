@@ -17,16 +17,24 @@
   ],
   "tags": [
     {
-      "name": "Operaciones Check-in (E11)",
-      "description": "Endpoints internos de nuestro microservicio: consultas a Neon, inicio de check-in, QR y pase de abordar."
+      "name": "Check-in (E11)",
+      "description": "Operaciones internas de nuestro microservicio (Neon, QR, pase de abordar)."
     },
     {
-      "name": "Entradas · Webhooks hacia Check-in",
-      "description": "Endpoints donde otros equipos (Reservaciones y Equipaje/Embarque) nos envían datos."
+      "name": "Reservaciones (E5)",
+      "description": "Recepción de reservas (RSV_VENDIDA) y confirmación de check-in (REGIS_CHK)."
     },
     {
-      "name": "Salidas · Integraciones Externas",
-      "description": "Operaciones donde Check-in envía datos a Reservaciones, Cabinas, Equipaje y Banco."
+      "name": "Cabinas (E10)",
+      "description": "Consulta de disponibilidad (DISPONIBILIDAD_CABINAS), asignación y upgrade."
+    },
+    {
+      "name": "Equipaje y Embarque (E9)",
+      "description": "Envío de piezas sin kilos y recepción de estados (DATOS_PASAJERO)."
+    },
+    {
+      "name": "Banco y Check-out (E1)",
+      "description": "Cobros directos, cargos por upgrade/daños y cierre de cuenta (DATOS_TRANS)."
     }
   ],
   "paths": {
@@ -105,7 +113,7 @@
           }
         },
         "tags": [
-          "Operaciones Check-in (E11)"
+          "Check-in (E11)"
         ]
       },
       "post": {
@@ -215,7 +223,7 @@
           }
         },
         "tags": [
-          "Entradas · Webhooks hacia Check-in"
+          "Reservaciones (E5)"
         ]
       }
     },
@@ -251,7 +259,7 @@
           }
         },
         "tags": [
-          "Operaciones Check-in (E11)"
+          "Check-in (E11)"
         ]
       }
     },
@@ -284,7 +292,7 @@
           }
         },
         "tags": [
-          "Salidas · Integraciones Externas"
+          "Reservaciones (E5)"
         ]
       }
     },
@@ -341,7 +349,7 @@
           }
         },
         "tags": [
-          "Salidas · Integraciones Externas"
+          "Banco y Check-out (E1)"
         ]
       }
     },
@@ -355,7 +363,7 @@
           }
         },
         "tags": [
-          "Operaciones Check-in (E11)"
+          "Check-in (E11)"
         ]
       }
     },
@@ -400,7 +408,7 @@
           }
         },
         "tags": [
-          "Salidas · Integraciones Externas"
+          "Cabinas (E10)"
         ]
       }
     },
@@ -462,7 +470,7 @@
           }
         },
         "tags": [
-          "Salidas · Integraciones Externas"
+          "Equipaje y Embarque (E9)"
         ]
       }
     },
@@ -520,7 +528,7 @@
           }
         },
         "tags": [
-          "Entradas · Webhooks hacia Check-in"
+          "Equipaje y Embarque (E9)"
         ]
       }
     },
@@ -565,7 +573,7 @@
           }
         },
         "tags": [
-          "Salidas · Integraciones Externas"
+          "Banco y Check-out (E1)"
         ]
       }
     },
@@ -590,7 +598,7 @@
           }
         },
         "tags": [
-          "Operaciones Check-in (E11)"
+          "Check-in (E11)"
         ]
       }
     },
@@ -615,7 +623,7 @@
           }
         },
         "tags": [
-          "Operaciones Check-in (E11)"
+          "Check-in (E11)"
         ]
       }
     }
