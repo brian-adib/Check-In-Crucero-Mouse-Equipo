@@ -460,11 +460,12 @@ export const processPayment = async (data) => {
 
         const conceptoCargo = String(data.descripcionCargo || 'Pago Check-in').slice(0, 150);
     const cargoRes = await client.query(
-      `INSERT INTO cargo (id_cuenta, descripcion, monto, estado)
-       VALUES ($1, $2, $3, 'Pendiente')
+      `INSERT INTO cargo (id_cuenta, descripcion, monto)
+       VALUES ($1, $2, $3)
        RETURNING id_cargo`,
       [idCuenta, conceptoCargo, amount]
     );
+
 
 
 
