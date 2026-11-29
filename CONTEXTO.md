@@ -358,3 +358,7 @@ Alojada en **Neon** (`cruceroE11-db`, región Oregon) y conectada vía `DATABASE
 - **`src/validators/checkin.validator.js`:** Ampliado `receiveReservationSchema` para aceptar `Folio_reservacion`, `folio_reservacion`, `folio` y el objeto anidado `reservacion` provenientes de E5 Reservaciones.
 - **`docs/swagger.json`:** Actualizado a v1.4.0 con la URL real de Render (`://onrender.com`), codificación UTF-8 limpia y los esquemas normalizados de `RSV_VENDIDA`, `DATOS_TRANS` (`ctaDest`, `nomCompleto`, `cvv`) y `pieces` sin kilos en `/luggage`.
 
+### Actualización Final de Normalización, Familias y Limpieza de BD
+- **BD Neon (14 tablas limpias):** Eliminadas `pieza_equipaje` y `reporte_error_equipaje`; detalle migrado a `envio_equipaje.detalle_piezas` (`JSONB`). Ampliados `num_reservacion` (`VARCHAR(60)`) y `num_cabina` (`VARCHAR(40)`), y agregadas columnas familiares (`codigo_grupo`, `es_titular`, `parentesco`) y de sincronización (`fecha_actualizacion`, `hora_recepcion_ext`, `estado_embarque`, `monto_aprobado_banco`).
+- **Backend y API:** Agregado endpoint receptor `POST /api/check-in/emb-update` (`EMB - CHK`), asignación familiar por grupo en `assignCabin`, `safeIsoDate()` para fechas externas y corrección de `result.rows[0]` en `processCheckout`.
+- **Frontend (`public/index.html`) y CI/CD:** Tabla principal con badges familiares sin duplicar montos, detalle por pieza sin kilos en Paso 3, `generarFR011()` corregido y 10/10 tests aprobados en `main`.

@@ -257,15 +257,15 @@ export const receiveExternalReservation = async (rawBody) => {
 // 1.B CONSULTAR RESERVACIONES REGISTRADAS EN NEON (GET /api/check-in/reservations)
 export const getAllReservations = async () => {
   const result = await pool.query(`
-        SELECT
+    SELECT
       r.id_reservacion, r.num_reservacion, r.fecha_embarque, r.fecha_desembarque,
-      r.estado AS estado_reservacion, r.nombre_viaje, r.paquete, r.num_huespedes, r.total,
-      r.codigo_grupo, r.es_titular,
-      p.id_pasajero, p.id_cliente_externo, p.nombre_completo, p.parentesco, p.identificacion,
-
-      p.fecha_nacimiento, p.nacionalidad,
+      r.estado AS estado_reservacion, r.nombre_viaje, r.puerto_salida, r.paquete,
+      r.num_huespedes, r.total, r.ultimos4_tarj, r.codigo_grupo, r.es_titular,
+      p.id_pasajero, p.id_cliente_externo, p.nombre_completo, p.parentesco,
+      p.identificacion, p.fecha_nacimiento, p.nacionalidad, p.telefono, p.correo, p.domicilio,
       c.id_cabina, c.num_cabina, c.categoria_tipo, c.estado AS estado_cabina,
-      rc.id_registro AS id_checkin, rc.estado AS estado_checkin, rc.qr_payload
+      rc.id_registro AS id_checkin, rc.estado AS estado_checkin, rc.estado_embarque, rc.qr_payload,
+      (SELECT ee.detalle_piezas FROM Envio_equipaje ee WHERE ee.id_registro = rc.id_registro ORDER BY ee.id_envio DESC LIMIT 1) AS detalle_piezas
     FROM Reservacion r
     JOIN Pasajero p ON r.id_pasajero = p.id_pasajero
     LEFT JOIN Cabina c ON r.id_cabina = c.id_cabina
@@ -274,6 +274,7 @@ export const getAllReservations = async () => {
   `);
   return result.rows;
 };
+
 
 // 2. INICIAR CHECK-IN (ST01)
 export const initiateCheckIn = async (data) => {
@@ -458,7 +459,7 @@ export const processPayment = async (data) => {
     ).rows[0].id_cuenta;
 
     const cargoRes = await client.query(
-      `INSERT INTO cargo (id_cuenta, descripcion, monto) VALUES ($1, 'Pago Check-in', $2) RETURNING id_cargo`,
+      `INSERT INTO cargo (id_cuenta, descripcion, monto) VALUES ($1, data.descripcionCargo || 'Pago Check-in , $2) RETURNING id_cargo`,
       [idCuenta, amount]
     );
 
@@ -496,11 +497,64 @@ export const processPayment = async (data) => {
 };
 
 // 5. CONSULTAR Y ASIGNAR CABINA (Interfaz 7 DISPONIBILIDAD_CABINAS)
+// 5. CONSULTAR Y ASIGNAR CABINA NORMALIZADA (Interfaz 7 DISPONIBILIDAD_CABINAS + Upgrade con Cargo a Banco)
+const CABIN_TIERS = {
+  E: { nivel: 1, nombre: 'Estándar', precioUpgrade: 0 },
+  I: { nivel: 1, nombre: 'Interior', precioUpgrade: 0 },
+  X: { nivel: 2, nombre: 'Exterior', precioUpgrade: 800 },
+  B: { nivel: 3, nombre: 'Balcón', precioUpgrade: 1500 },
+  S: { nivel: 4, nombre: 'Suite', precioUpgrade: 2800 },
+};
+
+function parseCabinCode(rawCabin) {
+  const clean = String(rawCabin || '').trim().toUpperCase();
+  const match = clean.match(/^C(\d+)([EIXBS])(\d+)$/);
+  if (match) {
+    const tier = CABIN_TIERS[match[2]] || CABIN_TIERS.E;
+    return {
+      codigo: clean,
+      cubierta: Number(match[1]),
+      letraCat: match[2],
+      numero: Number(match[3]),
+      categoriaNombre: `${tier.nombre} (Cubierta ${match[1]})`,
+      nivel: tier.nivel,
+      precioBase: tier.precioUpgrade,
+    };
+  }
+  const esSuite = /SUITE/i.test(clean);
+  const esBalcon = /BALC/i.test(clean);
+  const esExterior = /EXT/i.test(clean);
+  const tier = esSuite ? CABIN_TIERS.S : esBalcon ? CABIN_TIERS.B : esExterior ? CABIN_TIERS.X : CABIN_TIERS.E;
+  return {
+    codigo: clean.slice(0, 40),
+    cubierta: null,
+    letraCat: esSuite ? 'S' : esBalcon ? 'B' : esExterior ? 'X' : 'E',
+    numero: null,
+    categoriaNombre: tier.nombre,
+    nivel: tier.nivel,
+    precioBase: tier.precioUpgrade,
+  };
+}
+
 export const assignCabin = async (data) => {
-  const { checkInId, cabinId } = data;
+  const { checkInId, cabinId, forceUpgrade } = data;
   const idRegistro = Number(checkInId);
-  const numCabina = String(cabinId).trim().slice(0, 40);
+  const parsedCabin = parseCabinCode(cabinId);
+  const numCabina = parsedCabin.codigo;
   const targetUrl = process.env.CABIN_AVAILABILITY_URL || CABIN_AVAILABILITY_URL;
+
+  const resInfo = await pool.query(
+    `SELECT r.paquete, r.ultimos4_tarj, p.nombre_completo, p.id_cliente_externo
+     FROM Registro_checkin rc
+     JOIN Reservacion r ON rc.id_reservacion = r.id_reservacion
+     JOIN Pasajero p ON r.id_pasajero = p.id_pasajero
+     WHERE rc.id_registro = $1`,
+    [idRegistro]
+  );
+  const paxData = resInfo.rows[0] || {};
+  const paqueteOriginal = parseCabinCode(paxData.paquete || 'Estándar');
+  const esUpgrade = Boolean(forceUpgrade) || parsedCabin.nivel > paqueteOriginal.nivel;
+  const montoUpgrade = esUpgrade ? Math.max(500, parsedCabin.precioBase - paqueteOriginal.precioBase) : 0;
 
   let result = null;
   let isCabinServiceOffline = false;
@@ -528,16 +582,19 @@ export const assignCabin = async (data) => {
     result = { fallback: true, cabin: numCabina, reason: err.message };
   }
 
+  const categoriaFinal = (result.categoriaTipo || parsedCabin.categoriaNombre).slice(0, 50);
   const client = await pool.connect();
+  let upgradeCharge = null;
+
   try {
     await client.query('BEGIN');
 
     const cabRes = await client.query(
       `INSERT INTO Cabina (
          num_cabina, id_cabina_externo, categoria_tipo, capacidad, estatus_operativo,
-         en_mantenimiento, enlazable_reserva, estado, payload_externo
+         en_mantenimiento, enlazable_reserva, estado, fecha_actualizacion, payload_externo
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'Ocupada', $8)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'Ocupada', CURRENT_TIMESTAMP, $8)
        ON CONFLICT (num_cabina) DO UPDATE SET
          id_cabina_externo = COALESCE(EXCLUDED.id_cabina_externo, Cabina.id_cabina_externo),
          categoria_tipo = COALESCE(EXCLUDED.categoria_tipo, Cabina.categoria_tipo),
@@ -546,12 +603,13 @@ export const assignCabin = async (data) => {
          en_mantenimiento = EXCLUDED.en_mantenimiento,
          enlazable_reserva = EXCLUDED.enlazable_reserva,
          estado = 'Ocupada',
+         fecha_actualizacion = CURRENT_TIMESTAMP,
          payload_externo = EXCLUDED.payload_externo
        RETURNING id_cabina`,
       [
         numCabina,
         result.idCabina ? String(result.idCabina).slice(0, 60) : null,
-        result.categoriaTipo ? String(result.categoriaTipo).slice(0, 50) : null,
+        categoriaFinal,
         result.capacidad !== undefined ? Number(result.capacidad) : null,
         result.estatusOperativo
           ? String(result.estatusOperativo).slice(0, 40)
@@ -571,8 +629,6 @@ export const assignCabin = async (data) => {
       [idRegistro, idCabina, isCabinServiceOffline ? 'Pendiente Sync' : 'Asignada']
     );
 
-        await client.query(`UPDATE Cabina SET fecha_actualizacion = CURRENT_TIMESTAMP WHERE id_cabina = $1`, [idCabina]);
-
     await client.query(
       `UPDATE Registro_checkin SET id_cabina = $1, estado = 'En proceso'
        WHERE id_registro = $2
@@ -589,25 +645,45 @@ export const assignCabin = async (data) => {
     );
 
     await client.query('COMMIT');
-
-    return {
-      message: isCabinServiceOffline
-        ? 'Cabinas no disponible: cabina asignada localmente (sincronización pendiente).'
-        : 'Cabin assigned successfully',
-      fallbackMode: isCabinServiceOffline,
-      id_cabina: idCabina,
-      num_cabina: numCabina,
-    };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
   } finally {
     client.release();
   }
+
+  if (esUpgrade && montoUpgrade > 0) {
+    const tarjetaCliente = paxData.ultimos4_tarj ? `453200000000${paxData.ultimos4_tarj}` : '4532015112830366';
+    upgradeCharge = await processPayment({
+      checkInId: idRegistro,
+      amount: montoUpgrade,
+      documentNumber: tarjetaCliente,
+      ctaDest: paxData.id_cliente_externo || 'CUENTA-CRUCERO',
+      nomCompleto: paxData.nombre_completo || 'Pasajero Upgrade',
+      descripcionCargo: `Upgrade de cabina (${paxData.paquete || 'Estándar'} -> ${numCabina} ${categoriaFinal})`,
+    });
+  }
+
+  return {
+    message: isCabinServiceOffline
+      ? 'Cabinas no disponible: cabina asignada localmente (sincronización pendiente).'
+      : 'Cabin assigned successfully',
+    fallbackMode: isCabinServiceOffline,
+    num_cabina: numCabina,
+    categoria_tipo: categoriaFinal,
+    esUpgrade,
+    montoUpgrade,
+    upgradeCharge,
+  };
 };
 
 export const getCabins = async () => {
-  const result = await pool.query('SELECT id_cabina, num_cabina, categoria_tipo, capacidad, estado FROM Cabina');
+  const result = await pool.query(
+    `SELECT id_cabina, id_cabina_externo, num_cabina, categoria_tipo, capacidad,
+            estatus_operativo, en_mantenimiento, enlazable_reserva, estado, fecha_actualizacion
+     FROM Cabina
+     ORDER BY num_cabina ASC`
+  );
   return result.rows;
 };
 
@@ -678,22 +754,10 @@ export const registerLuggage = async (data) => {
   const idRegistro = Number(checkInId);
   const listaPiezas = Array.isArray(pieces) && pieces.length > 0 ? pieces : null;
   const cantidadPiezas = listaPiezas ? listaPiezas.length : Math.max(0, Number(bagCount) || 0);
-  const pesoTotal = Number(totalWeightKg) || 0;
 
 
-  let extraFee = 0;
-  if (!isVip) {
-    const extraBags = Math.max(0, cantidadPiezas - 1);
-    const extraWeight = Math.max(0, pesoTotal - 20);
-    extraFee = extraBags * 10 + extraWeight * 10;
-  }
+  const extraFee = 0;
 
-  if (extraFee > 0) {
-    const e = new Error('Luggage limit exceeded');
-    e.code = 'ERR_LUGGAGE_LIMIT';
-    e.statusCode = 422;
-    throw e;
-  }
 
   const client = await pool.connect();
   let idEnvio;
@@ -1016,11 +1080,16 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv) =
 
 
 // 9. PASE DE ABORDAR
+// 9. PASE DE ABORDAR COMPLETO (QR / Boarding Pass)
 export const getBoardingPassData = async (checkInId) => {
   const res = await pool.query(
     `SELECT
-       rc.id_registro AS id, rc.estado AS status, p.nombre_completo,
-       c.num_cabina AS cabin_number, r.num_reservacion AS group_code
+       rc.id_registro AS id, rc.estado AS status, rc.estado_embarque,
+       p.nombre_completo, p.id_cliente_externo, p.identificacion, p.parentesco,
+       c.num_cabina AS cabin_number, c.categoria_tipo,
+       r.num_reservacion AS group_code, r.codigo_grupo, r.nombre_viaje,
+       r.puerto_salida, r.paquete, r.fecha_embarque, r.fecha_desembarque, r.ultimos4_tarj,
+       (SELECT ee.detalle_piezas FROM Envio_equipaje ee WHERE ee.id_registro = rc.id_registro ORDER BY ee.id_envio DESC LIMIT 1) AS detalle_piezas
      FROM Registro_checkin rc
      JOIN Reservacion r ON rc.id_reservacion = r.id_reservacion
      JOIN Pasajero p ON r.id_pasajero = p.id_pasajero

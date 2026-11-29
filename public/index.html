@@ -416,17 +416,27 @@ async function buscarEIniciarCheckin() {
     if (data.success) {
       const ids = Array.isArray(data.data.checkInIds) ? data.data.checkInIds : [data.data.checkInIds];
       currentCheckInId = Number(ids[0]);
-      const match = RESERVACIONES_CACHE.find(r => r.num_reservacion === code || r.num_reservacion.startsWith(code + '-'));
-      logTrace("ST01", `201 Created · Reserva ${code} iniciada (ID activo: ${currentCheckInId})`, "OK");
+      const match = RESERVACIONES_CACHE.find(r => r.num_reservacion === code || r.codigo_grupo === code || r.num_reservacion.startsWith(code + '-'));
+      logTrace("ST01", `201 Created · Reserva ${code} iniciada (${ids.length} pax · ID activo: ${currentCheckInId})`, "OK");
 
       W = {
         id: code,
         checkInIds: ids,
         step: 1,
         nombre: match?.nombre_completo || 'Pasajero registrado en sistema',
-        documento: match?.nacionalidad ? `Verificado (${match.nacionalidad})` : 'Verificado en recepción',
-        cab: match?.num_cabina && match.num_cabina !== 'PENDIENTE' ? { id: match.num_cabina } : null,
-        mal: { n: 1, kg: 20 },
+        idCliente: match?.id_cliente_externo || 'N/A',
+        documento: match?.identificacion || (match?.nacionalidad ? `Verificado (${match.nacionalidad})` : 'Verificado en recepción'),
+        viaje: match?.nombre_viaje || 'Crucero Sierra Madre',
+        puerto: match?.puerto_salida || 'Puerto Base',
+        paquete: match?.paquete || 'Estándar',
+        salida: match?.fecha_embarque ? String(match.fecha_embarque).slice(0, 10) : '--',
+        regreso: match?.fecha_desembarque ? String(match.fecha_desembarque).slice(0, 10) : '--',
+        tarjeta: match?.ultimos4_tarj ? `•••• •••• •••• ${match.ultimos4_tarj}` : '•••• •••• •••• 0366',
+        cab: match?.num_cabina && match.num_cabina !== 'PENDIENTE' ? { id: match.num_cabina, cat: match.categoria_tipo || '' } : null,
+        upgradeInfo: null,
+        piezas: Array.isArray(match?.detalle_piezas) && match.detalle_piezas.length > 0
+          ? match.detalle_piezas.map(p => ({ tipo: p.tipo || 'Documentada', descripcion: p.descripcion || 'Maleta' }))
+          : [{ tipo: 'Documentada', descripcion: 'Maleta principal' }],
         docsValidos: false,
         cabinInputId: match?.num_cabina && match.num_cabina !== 'PENDIENTE' ? match.num_cabina : ''
       };
@@ -443,7 +453,7 @@ async function buscarEIniciarCheckin() {
 
 async function renderWizard() {
   const steps = ["Validación Reserva", "Asignar Cabina", "Equipaje", "Pase de Abordar"];
-  const cabinText = W.cab ? `Cabina ${W.cab.num || W.cab.id}` : 'Sin asignar';
+  const cabinText = W.cab ? `${W.cab.num || W.cab.id}${W.cab.cat ? ' · ' + W.cab.cat : ''}` : 'Sin asignar';
   const cabinColor = W.cab ? 'var(--ok)' : 'var(--warn)';
 
   $("#view").innerHTML = `
@@ -457,16 +467,21 @@ async function renderWizard() {
       <aside class="summary-panel">
         <h3>Resumen del Proceso</h3>
         <div class="mt">
-          <label>Código de Reservación</label>
-          <div><b>${W.id}</b></div>
+          <label>Reservación / Grupo</label>
+          <div><b>${W.id}</b> (${W.checkInIds.length} pax)</div>
         </div>
         <div class="mt">
-          <label>Check-in ID Activo (SERIAL)</label>
-          <div><b>#${currentCheckInId}</b></div>
+          <label>Pasajero Titular</label>
+          <div>${W.nombre} <small class="mut">(${W.idCliente})</small></div>
         </div>
         <div class="mt">
-          <label>Pasajero</label>
-          <div>${W.nombre}</div>
+          <label>Itinerario y Paquete</label>
+          <div>${W.viaje} · <span class="tag">${W.paquete}</span></div>
+          <small class="mut">Salida: ${W.puerto} (${W.salida})</small>
+        </div>
+        <div class="mt">
+          <label>Tarjeta Registrada (Banco)</label>
+          <div style="font-family:monospace;"><b>${W.tarjeta}</b></div>
         </div>
         <div class="mt">
           <label>Cabina Asignada</label>
@@ -478,6 +493,7 @@ async function renderWizard() {
       </aside>
     </div>
   `;
+
 
   const body = $("#wizard-body");
 
@@ -499,13 +515,27 @@ async function renderWizard() {
   } else if (W.step === 2) {
     body.innerHTML = `
       <div class="card">
-        <h3>Paso 2: Consultar y Asignar Cabina (ST06)</h3>
-        <p class="mut mt">Ingresa el número de cabina proporcionado por el equipo de Cabinas para verificar disponibilidad y asignarla.</p>
-        <div class="mt">
-          <label for="cabin-id-input">Número de Cabina (Microservicio Cabinas)</label>
-          <input id="cabin-id-input" type="text" value="${W.cabinInputId || ''}" placeholder="Ej. CAB-101">
+        <h3>Paso 2: Consultar y Asignar Cabina Normalizada (ST06)</h3>
+        <p class="mut mt">Formato estándar: <b>Cubierta + Categoría + Número</b> (ej. <code>C2S3</code> = Cubierta 2 Suite 3). Paquete contratado: <b>${W.paquete}</b>.</p>
+        <div class="grid mt">
+          <div>
+            <label for="cabin-preset">Selección Rápida por Categoría</label>
+            <select id="cabin-preset" onchange="if(this.value) $('#cabin-id-input').value = this.value">
+              <option value="">-- Elegir cabina ejemplo --</option>
+              <option value="C1E04">C1E04 · Cubierta 1 · Estándar (Incluida)</option>
+              <option value="C2X08">C2X08 · Cubierta 2 · Exterior (+Upgrade)</option>
+              <option value="C3B12">C3B12 · Cubierta 3 · Balcón (+Upgrade)</option>
+              <option value="C2S3">C2S3 · Cubierta 2 · Suite 3 (+Upgrade)</option>
+            </select>
+          </div>
+          <div>
+            <label for="cabin-id-input">Código de Cabina</label>
+            <input id="cabin-id-input" type="text" value="${W.cabinInputId || ''}" placeholder="Ej. C2S3">
+          </div>
         </div>
-        <div id="tarjeta-msg" class="note ok" style="display:${W.cab ? 'block' : 'none'};">Cabina confirmada y asignada al registro.</div>
+        <div id="tarjeta-msg" class="note ok" style="display:${W.cab ? 'block' : 'none'};">
+          ${W.upgradeInfo || 'Cabina confirmada y asignada al registro.'}
+        </div>
         <div class="row sp mt">
           <button class="btn ghost" onclick="W.step = 1; renderWizard()">Atrás</button>
           <div class="row">
@@ -518,32 +548,27 @@ async function renderWizard() {
   } else if (W.step === 3) {
     body.innerHTML = `
       <div class="card">
-                <h3>Paso 3: Registro de Equipaje (ST07 · Interfaz 10 sin kilos)</h3>
-        <p class="mut mt">Detalla cada pieza de equipaje (tipo y descripción). El envío hacia Equipaje/Embarque se realiza sin kilos.</p>
-        <div class="grid mt">
+        <div class="row sp">
           <div>
-            <label for="eq-n">Piezas Totales</label>
-            <input id="eq-n" type="number" min="0" max="10" value="${W.mal.n}" oninput="renderDetalleMaletas()">
+            <h3>Paso 3: Registro de Equipaje Pieza por Pieza (ST07)</h3>
+            <p class="mut mt">Agrega o quita cada maleta y especifica su tipo y descripción. Se envía a Equipaje/Embarque sin kilos.</p>
           </div>
-          <div>
-            <label for="eq-vip">Tipo de Pase</label>
-            <select id="eq-vip">
-              <option value="false">Estándar</option>
-              <option value="true">VIP</option>
-            </select>
-          </div>
+          <button class="btn sm" type="button" onclick="agregarPiezaEquipaje()">+ Agregar Pieza</button>
         </div>
         <div id="eq-detalle" class="mt"></div>
-
         <div class="row sp mt">
           <button class="btn ghost" onclick="W.step = 2; renderWizard()">Atrás</button>
-          <button class="btn" onclick="enviarEquipaje()">Registrar Equipaje y Generar Pase</button>
+          <button class="btn" onclick="enviarEquipaje()">Registrar Equipaje (${W.piezas.length} pz) y Generar Pase</button>
         </div>
       </div>
     `;
     renderDetalleMaletas();
 
   } else if (W.step === 4) {
+    const listaPiezasHtml = W.piezas.length > 0
+      ? W.piezas.map((p, idx) => `<div>• <b>Pieza #${idx + 1} [${p.tipo}]:</b> ${p.descripcion}</div>`).join('')
+      : '<div>Sin equipaje documentado</div>';
+
     body.innerHTML = `
       <div class="card">
         <h3>Check-in Completado</h3>
@@ -556,13 +581,19 @@ async function renderWizard() {
           </div>
           <div class="ticket-grid">
             <div class="ticket-item"><label>Reservación</label><div>${W.id}</div></div>
-            <div class="ticket-item"><label>Cabina</label><div>${W.cab ? (W.cab.num || W.cab.id) : 'N/A'}</div></div>
-            <div class="ticket-item"><label>Pasajeros</label><div>${W.checkInIds.length} pers.</div></div>
-            <div class="ticket-item"><label>Equipaje</label><div>${W.mal.n} pz / ${W.mal.kg} kg</div></div>
+            <div class="ticket-item"><label>Pasajero</label><div>${W.nombre}</div></div>
+            <div class="ticket-item"><label>Viaje / Puerto</label><div>${W.viaje} (${W.puerto})</div></div>
+            <div class="ticket-item"><label>Cabina</label><div>${W.cab ? `${W.cab.num || W.cab.id} ${W.cab.cat ? '(' + W.cab.cat + ')' : ''}` : 'N/A'}</div></div>
+            <div class="ticket-item"><label>Pasajeros</label><div>${W.checkInIds.length} pers. · ${W.paquete}</div></div>
+            <div class="ticket-item"><label>Tarjeta Banco</label><div>${W.tarjeta}</div></div>
+          </div>
+          <div class="ticket-item" style="margin-bottom:14px;">
+            <label>Equipaje Registrado (${W.piezas.length} piezas · sin kilos)</label>
+            <div style="font-size:13px; font-family:inherit; font-weight:400;">${listaPiezasHtml}</div>
           </div>
           <div id="ticket-qr-container" class="ticket-qr">
             <div class="spinner"></div>
-            <span class="mut">Generando código QR...</span>
+            <span class="mut">Generando código QR con detalles completos...</span>
           </div>
           <div class="ticket-footer">
             Escanear en el punto de embarque · Check-In ID: #${currentCheckInId}
@@ -578,6 +609,7 @@ async function renderWizard() {
         </div>
       </div>
     `;
+
 
     logTrace("SU02", `GET /api/check-in/${currentCheckInId}/qr`, "INFO");
     try {
@@ -605,8 +637,8 @@ async function renderWizard() {
 }
 
 async function asignarCabinaReal() {
-  const cabinId = document.getElementById('cabin-id-input').value.trim();
-  if (!cabinId) return toast("Ingresa un número de cabina", "warn");
+  const cabinId = document.getElementById('cabin-id-input').value.trim().toUpperCase();
+  if (!cabinId) return toast("Ingresa un código de cabina", "warn");
   W.cabinInputId = cabinId;
   logTrace("ST06", `POST /api/check-in/cabin (checkInId: ${currentCheckInId}, cabinId: ${cabinId})`, "INFO");
 
@@ -618,18 +650,30 @@ async function asignarCabinaReal() {
     });
     const data = await res.json();
     if (data.success) {
-      W.cab = { id: cabinId };
+      const cat = data.data.categoria_tipo || '';
+      W.cab = { id: cabinId, num: cabinId, cat };
+      if (data.data.esUpgrade && data.data.montoUpgrade > 0) {
+        const folioUp = data.data.upgradeCharge?.folio || 'PENDIENTE';
+        W.upgradeInfo = `Cabina ${cabinId} (${cat}) asignada · Upgrade +$${data.data.montoUpgrade} MXN cobrado a Banco (${W.tarjeta} · Folio: ${folioUp}).`;
+        logTrace("DATOS_TRANS", `Cargo Upgrade $${data.data.montoUpgrade} MXN enviado a Banco · Folio: ${folioUp}`, "OK");
+      } else {
+        W.upgradeInfo = `Cabina ${cabinId}${cat ? ' (' + cat + ')' : ''} confirmada y asignada al registro.`;
+      }
+
       const sumCabin = document.getElementById('summary-cabin');
       if (sumCabin) {
-        sumCabin.textContent = `Cabina ${cabinId}`;
+        sumCabin.textContent = `${cabinId}${cat ? ' · ' + cat : ''}`;
         sumCabin.style.color = 'var(--ok)';
       }
       const nextBtn = document.getElementById('btn-next-cab');
       if (nextBtn) nextBtn.disabled = false;
       const msg = document.getElementById('tarjeta-msg');
-      if (msg) msg.style.display = 'block';
-      logTrace("ST06", `200 OK · Cabina ${cabinId} asignada`, "OK");
-      toast(`Cabina ${cabinId} asignada`, "ok");
+      if (msg) {
+        msg.textContent = W.upgradeInfo;
+        msg.style.display = 'block';
+      }
+      logTrace("ST06", `200 OK · Cabina ${cabinId} (${cat}) asignada`, "OK");
+      toast(data.data.esUpgrade ? `Cabina ${cabinId} + Upgrade cobrado` : `Cabina ${cabinId} asignada`, "ok");
     } else {
       logTrace("ST06", data.error?.message || "Cabina no disponible", "ERROR");
       toast(data.error?.message || 'No se pudo asignar cabina', "err");
@@ -640,57 +684,73 @@ async function asignarCabinaReal() {
   }
 }
 
+function sincronizarPiezasDesdeDOM() {
+  if (!W || !Array.isArray(W.piezas)) return;
+  W.piezas = W.piezas.map((pz, idx) => ({
+    tipo: $(`#eq-tipo-${idx}`)?.value || pz.tipo || 'Documentada',
+    descripcion: $(`#eq-desc-${idx}`)?.value ?? pz.descripcion ?? `Maleta ${idx + 1}`
+  }));
+}
+
+function agregarPiezaEquipaje() {
+  sincronizarPiezasDesdeDOM();
+  W.piezas.push({ tipo: 'Documentada', descripcion: `Maleta ${W.piezas.length + 1}` });
+  renderWizard();
+}
+
+function quitarPiezaEquipaje(index) {
+  sincronizarPiezasDesdeDOM();
+  W.piezas.splice(index, 1);
+  renderWizard();
+}
+
 function renderDetalleMaletas() {
-  const inp = $("#eq-n");
   const cont = $("#eq-detalle");
-  if (!inp || !cont) return;
-  const n = Math.max(0, +inp.value || 0);
-  if (n === 0) { cont.innerHTML = ""; return; }
-  let html = '<label style="display:block;margin-bottom:6px;">Detalle de piezas (envío a Equipaje sin kilos)</label>';
-  for (let i = 1; i <= n; i++) {
-    html += `
-      <div class="row" style="gap:8px;margin-bottom:6px;">
-        <select id="eq-tipo-${i}" style="max-width:170px;">
-          <option value="Documentada">Documentada</option>
-          <option value="Mano">Equipaje de mano</option>
-          <option value="Portatrajes">Portatrajes</option>
-          <option value="Especial">Especial</option>
-        </select>
-        <input id="eq-desc-${i}" placeholder="Descripción pieza #${i} (ej. Maleta rígida azul)" value="Maleta ${i}">
-      </div>`;
+  if (!cont || !W) return;
+  if (W.piezas.length === 0) {
+    cont.innerHTML = `<div class="note">Sin equipaje registrado. Presiona <b>"+ Agregar Pieza"</b> si el pasajero lleva maletas.</div>`;
+    return;
   }
-  cont.innerHTML = html;
+  cont.innerHTML = W.piezas.map((pz, idx) => `
+    <div class="row" style="gap:8px; margin-bottom:10px; align-items:center;">
+      <span class="tag">#${idx + 1}</span>
+      <select id="eq-tipo-${idx}" style="max-width:190px;" onchange="sincronizarPiezasDesdeDOM()">
+        <option value="Documentada" ${pz.tipo === 'Documentada' ? 'selected' : ''}>Maleta Documentada</option>
+        <option value="Mano" ${pz.tipo === 'Mano' ? 'selected' : ''}>Equipaje de Mano</option>
+        <option value="Portatrajes" ${pz.tipo === 'Portatrajes' ? 'selected' : ''}>Portatrajes</option>
+        <option value="Especial" ${pz.tipo === 'Especial' ? 'selected' : ''}>Especial / Deportivo</option>
+      </select>
+      <input id="eq-desc-${idx}" style="flex:1;" placeholder="Color, tamaño o detalle (ej. Maleta rígida azul)" value="${pz.descripcion}" oninput="sincronizarPiezasDesdeDOM()">
+      <button class="btn ghost sm" type="button" onclick="quitarPiezaEquipaje(${idx})">Quitar</button>
+    </div>
+  `).join('');
 }
 
 async function enviarEquipaje() {
-    W.mal.n = +$("#eq-n").value;
-  const isVip = $("#eq-vip")?.value === "true";
-  const pieces = [];
-  for (let i = 1; i <= W.mal.n; i++) {
-    pieces.push({
-      tipo: $(`#eq-tipo-${i}`)?.value || "Documentada",
-      descripcion: $(`#eq-desc-${i}`)?.value || `Maleta ${i}`
-    });
-  }
-  logTrace("ST07", `POST /api/check-in/luggage (checkInId: ${currentCheckInId}, piezas: ${W.mal.n}, sin kilos)`, "INFO");
+  sincronizarPiezasDesdeDOM();
+  const pieces = W.piezas.map((p, i) => ({
+    tipo: p.tipo || 'Documentada',
+    descripcion: (p.descripcion || `Maleta ${i + 1}`).trim()
+  }));
+
+  logTrace("ST07", `POST /api/check-in/luggage (checkInId: ${currentCheckInId}, piezas: ${pieces.length}, sin kilos)`, "INFO");
 
   try {
     const res = await fetch('/api/check-in/luggage', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ checkInId: Number(currentCheckInId), bagCount: W.mal.n, totalWeightKg: 0, isVip, pieces })
+      body: JSON.stringify({ checkInId: Number(currentCheckInId), bagCount: pieces.length, totalWeightKg: 0, isVip: false, pieces })
     });
-
 
     const data = await res.json();
     if (data.success) {
-      logTrace("ST07", `200 OK · Equipaje registrado (${data.data.luggagePayload?.cantidad_piezas || W.mal.n} pz · Cabina ${data.data.luggagePayload?.num_cabina || ''})`, "OK");
+      logTrace("ST07", `200 OK · Equipaje registrado (${pieces.length} pz · Cabina ${data.data.luggagePayload?.num_cabina || ''})`, "OK");
       const lugStatus = data.data.luggageSync?.status || 'SKIPPED_NO_URL';
       logTrace("CHK-EQP", `Payload Equipaje listo (${lugStatus}): ${JSON.stringify(data.data.luggagePayload)}`, lugStatus === 'DELIVERED' ? 'OK' : 'WARN');
       W.step = 4;
       renderWizard();
     } else {
-      logTrace("ST07", data.error?.message || "Límite excedido", "WARN");
+      logTrace("ST07", data.error?.message || "Error en equipaje", "WARN");
       toast(data.error?.message || "Error al registrar equipaje", "err");
     }
   } catch (e) {
@@ -698,6 +758,7 @@ async function enviarEquipaje() {
     toast("Error de conexión con el servidor", "err");
   }
 }
+
 
 async function enviarAReservaciones() {
   const btn = document.querySelector('button[onclick="enviarAReservaciones()"]');
@@ -919,53 +980,59 @@ async function ejecutarPagoBancoDirecto() {
   }
 }
 
-
 /* ================= EXPORTAR FORMATO FR011 ================= */
 function generarFR011() {
   if (!W || !currentCheckInId) {
     return toast("Primero debes iniciar un Check-in válido", "warn");
   }
-  
+
+  const piezasDetalleHtml = Array.isArray(W.piezas) && W.piezas.length > 0
+    ? W.piezas.map((p, i) => `<li><strong>Pieza #${i + 1} [${p.tipo}]:</strong> ${p.descripcion}</li>`).join('')
+    : '<li>Sin piezas documentadas</li>';
+  const cabinaDesc = W.cab ? `${W.cab.num || W.cab.id}${W.cab.cat ? ' · ' + W.cab.cat : ''}` : 'PENDIENTE';
+  const obsTexto = W.upgradeInfo || 'Sin cargos adicionales al momento del registro';
+
   const ventana = window.open('', '_blank');
   ventana.document.write(`
     <html>
     <head>
       <title>Formato FR011 - Sierra Madre</title>
       <style>
-        body { font-family: 'Helvetica Neue', Arial, sans-serif; padding: 40px; color: #333; }
-        h2 { text-align: center; text-transform: uppercase; color: #0f3f3a; }
-        .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #b08a42; padding-bottom: 20px; }
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; padding: 36px; color: #333; }
+        h2 { text-align: center; text-transform: uppercase; color: #0f3f3a; margin-bottom: 4px; }
+        .header { text-align: center; margin-bottom: 24px; border-bottom: 2px solid #b08a42; padding-bottom: 16px; }
         .table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
-        .table th, .table td { border: 1px solid #ccc; padding: 12px; text-align: left; font-size: 14px; }
-        .table th { background: #f3ead6; width: 30%; color: #0c1f1d; }
-        .firma { margin-top: 60px; text-align: center; border-top: 1px solid #000; width: 300px; margin-left: auto; margin-right: auto; padding-top: 10px; font-size: 14px; }
+        .table th, .table td { border: 1px solid #ccc; padding: 10px 12px; text-align: left; font-size: 13px; }
+        .table th { background: #f3ead6; width: 32%; color: #0c1f1d; }
+        ul { margin: 4px 0; padding-left: 18px; }
+        .firma { margin-top: 50px; text-align: center; border-top: 1px solid #000; width: 300px; margin-left: auto; margin-right: auto; padding-top: 10px; font-size: 13px; }
       </style>
     </head>
     <body>
       <div class="header">
-        <h2>Sierra Madre Resort & Casino</h2>
-        <p><strong>Formato FR011 - Registro de Pasajero</strong></p>
+        <h2>Sierra Madre Resort &amp; Casino</h2>
+        <p><strong>Formato FR011 - Registro Oficial de Embarque y Equipaje</strong></p>
       </div>
       <table class="table">
         <tr><th>(1) No. de registro</th><td>CHK-${currentCheckInId}</td></tr>
-        <tr><th>(2) No. de reservación</th><td>${W.id}</td></tr>
-        <tr><th>(3) Fecha</th><td>${new Date().toLocaleDateString()}</td></tr>
-        <tr><th>(4) Hora</th><td>${new Date().toLocaleTimeString()}</td></tr>
-        <tr><th>(5) Pasajero</th><td>${W.nombre || 'Pasajero registrado en sistema'}</td></tr>
-        <tr><th>(6) Documento</th><td>${W.documento || 'Verificado en recepción'}</td></tr>
-        <tr><th>(7) No. de cabina</th><td>${W.cab ? W.cab.id : 'PENDIENTE'}</td></tr>
-        <tr><th>(8) Piezas de equipaje</th><td>${W.mal.n}</td></tr>
-        <tr><th>(9) Recepcionista</th><td>Admin (Terminal Marítima)</td></tr>
-        <tr><th>(10) Observaciones</th><td>Ninguna</td></tr>
+        <tr><th>(2) No. de reservación / Grupo</th><td>${W.id} (${W.checkInIds.length} pasajero(s))</td></tr>
+        <tr><th>(3) Fecha y Hora de emisión</th><td>${new Date().toLocaleDateString()} · ${new Date().toLocaleTimeString()}</td></tr>
+        <tr><th>(4) Pasajero Titular</th><td>${W.nombre} (ID Cliente: ${W.idCliente})</td></tr>
+        <tr><th>(5) Documento / Identificación</th><td>${W.documento}</td></tr>
+        <tr><th>(6) Itinerario y Paquete</th><td>${W.viaje} · Puerto: ${W.puerto} · Paquete: ${W.paquete} (${W.salida} al ${W.regreso})</td></tr>
+        <tr><th>(7) Cabina Asignada</th><td>${cabinaDesc}</td></tr>
+        <tr><th>(8) Tarjeta Asociada (Banco)</th><td>${W.tarjeta}</td></tr>
+        <tr><th>(9) Desglose de Equipaje (${W.piezas.length} pz · sin kilos)</th><td><ul>${piezasDetalleHtml}</ul></td></tr>
+        <tr><th>(10) Recepcionista / Observaciones</th><td>Admin (Terminal Marítima) · ${obsTexto}</td></tr>
       </table>
-            <div class="firma">(11) Firma del pasajero</div>
+      <div class="firma">(11) Firma del pasajero</div>
       <script>window.print();<\/script>
     </body>
-
     </html>
   `);
   ventana.document.close();
 }
+
 
 /* ================= INIT ================= */
 cambiarRol('recepcion');
