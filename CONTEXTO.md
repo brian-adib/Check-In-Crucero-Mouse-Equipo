@@ -381,3 +381,7 @@ Alojada en **Neon** (`cruceroE11-db`, región Oregon) y conectada vía `DATABASE
 - **Prueba en vivo completada:** Validado flujo completo de grupo familiar (`RSV-FAM-LIVE-01`, 3 pasajeros), asignación de cabina normalizada `C2S3` con cargo automático de Upgrade hacia Banco (`DATOS_TRANS` + Fallback), registro de equipaje pieza por pieza sin kilos y exportación de `FR011`.
 - **`src/services/checkin.service.js`:** Actualizado `JOIN` en `getAllReservations` con `COALESCE(rc.id_cabina, r.id_cabina)` para reflejar inmediatamente la cabina asignada en la tabla principal.
 
+### Pulido Visual y Cierre de Lista de Mejoras (`public/index.html`)
+- **`public/index.html`:** Refinada paleta editorial Sierra Madre con gradientes marítimos en sidebar y botones, sombras suaves en tarjetas, tabla con encabezados contrastados y hover, y panel resumen con borde superior dorado.
+- **Estado general:** Completados todos los puntos de la lista (normalización de BD en 14 tablas, cabinas `C2S3` con Upgrade automático a Banco, equipaje pieza por pieza sin kilos, formato `FR011` completo, Swagger v1.5.0 y prueba familiar E2E en vivo).
+
