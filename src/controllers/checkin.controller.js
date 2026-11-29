@@ -138,7 +138,7 @@ export const boardingPass = async (req, res, next) => {
       <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Pase de Abordar - Sierra Madre</title>
+        <title>Pase de Abordar - Crucero Mouse</title>
         <style>
           body { font-family: 'Helvetica Neue', Arial, sans-serif; background: #0f3f3a; color: #fff; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
           .card { background: #fff; color: #0c1f1d; border-radius: 16px; padding: 30px; max-width: 400px; width: 100%; box-shadow: 0 10px 30px rgba(0,0,0,0.3); border-top: 6px solid #b08a42; }
@@ -152,7 +152,7 @@ export const boardingPass = async (req, res, next) => {
       </head>
       <body>
         <div class="card">
-          <h1>Sierra Madre</h1>
+          <h1>Crucero Mouse</h1>
           <div class="subtitle">Pase de Abordar Digital</div>
           
           <div class="detail"><strong>Pasajero</strong> <span>${data.nombre_completo}</span></div>

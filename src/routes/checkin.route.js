@@ -20,7 +20,7 @@ const router = Router();
 router.get('/', (req, res) => {
   res.status(200).json({
     success: true,
-    service: 'Sierra Madre Resort & Casino - Microservicio Check-in / Check-out (Equipo 11 · PR11)',
+    service: 'Crucero Mouse Resort & Casino - Microservicio Check-in / Check-out (Equipo 11 · PR11)',
     version: '1.3.1',
     documentation: '/docs',
     health: '/health',

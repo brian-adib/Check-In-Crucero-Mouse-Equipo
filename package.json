@@ -1,7 +1,7 @@
 {
   "name": "check-in-sierra-madre",
   "version": "1.0.0",
-  "description": "Microservicio de Check-in para Sierra Madre Resort & Casino",
+  "description": "Microservicio de Check-in para Crucero Mouse Resort & Casino",
   "main": "src/index.js",
   "type": "module",
   "scripts": {

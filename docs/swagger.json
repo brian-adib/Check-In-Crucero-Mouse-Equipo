@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.0",
   "info": {
-    "title": "Sierra Madre Check-In API",
+    "title": "Crucero Mouse Check-In API",
     "version": "1.5.0",
     "description": "Microservicio de Check-in y Check-out (Equipo 11) respaldado por PostgreSQL en Neon (14 tablas normalizadas + ACL JSONB) alineado a la Matriz de Conectividad CRUCERO MOUSE (E1 Banco, E5 Reservaciones, E9 Equipaje/Embarque y E10 Cabinas), con soporte grupal/familiar y cobro automático de upgrades."
   },

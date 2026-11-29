@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sierra Madre · Terminal Marítima</title>
+<title>Crucero Mouse · Terminal Marítima</title>
 <link rel="icon" type="image/png" href="/favicon.png">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
 <style>
@@ -238,7 +238,7 @@ header.page-header { display: flex; justify-content: space-between; align-items:
 
 <aside class="sidebar">
   <div class="sidebar-brand">
-    <h1>Sierra Madre</h1>
+    <h1>Crucero Mouse</h1>
     <p>Resort &amp; Casino</p>
   </div>
 
@@ -521,7 +521,7 @@ logTrace("ST01", `201 Created · Reserva ${code} iniciada (${ids.length} pax · 
         nombre: match?.nombre_completo || 'Pasajero registrado en sistema',
         idCliente: match?.id_cliente_externo || 'N/A',
         documento: match?.identificacion || (match?.nacionalidad ? `Verificado (${match.nacionalidad})` : 'Verificado en recepción'),
-        viaje: match?.nombre_viaje || 'Crucero Sierra Madre',
+        viaje: match?.nombre_viaje || 'Crucero Mouse',
         puerto: match?.puerto_salida || 'Puerto Base',
         paquete: match?.paquete || 'Estándar',
         salida: match?.fecha_embarque ? String(match.fecha_embarque).slice(0, 10) : '--',
@@ -671,7 +671,7 @@ async function renderWizard() {
 
         <div class="ticket-container mt">
           <div class="ticket-header">
-            <h2>Sierra Madre</h2>
+            <h2>Crucero Mouse</h2>
             <p>Boarding Pass / Ticket de Embarque</p>
           </div>
           <div class="ticket-grid">
@@ -1091,7 +1091,7 @@ function generarFR011() {
   ventana.document.write(`
     <html>
     <head>
-      <title>Formato FR011 - Sierra Madre</title>
+      <title>Formato FR011 - Crucero Mouse</title>
       <style>
         body { font-family: 'Helvetica Neue', Arial, sans-serif; padding: 36px; color: #333; }
         h2 { text-align: center; text-transform: uppercase; color: #0f3f3a; margin-bottom: 4px; }
@@ -1105,7 +1105,7 @@ function generarFR011() {
     </head>
     <body>
       <div class="header">
-        <h2>Sierra Madre Resort &amp; Casino</h2>
+        <h2>Crucero Mouse Resort &amp; Casino</h2>
         <p><strong>Formato FR011 - Registro Oficial de Embarque y Equipaje</strong></p>
       </div>
       <table class="table">
