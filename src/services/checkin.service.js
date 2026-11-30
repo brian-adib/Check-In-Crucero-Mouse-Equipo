@@ -5,8 +5,9 @@ const RESERVATIONS_URL = process.env.RESERVATIONS_URL || 'http://localhost:3001/
 const BANK_URL = process.env.BANK_URL || 'http://localhost:3002/api/bank/charge';
 const CABIN_AVAILABILITY_URL = process.env.CABIN_AVAILABILITY_URL || 'http://localhost:3003/api/cabins/availability';
 const CABIN_CHECKOUT_URL = process.env.CABIN_CHECKOUT_URL || 'http://localhost:3003/api/cabins/checkout-report';
-const BOARDING_URL = process.env.BOARDING_URL || '';
-const LUGGAGE_URL = process.env.LUGGAGE_URL || '';
+const BOARDING_URL = process.env.BOARDING_URL || 'https://e9crucero.vercel.app';
+const LUGGAGE_URL = process.env.LUGGAGE_URL || 'https://e9crucero.vercel.app';
+
 
 async function fetchExternalService(url, options = {}) {
   console.log(`[OUTBOUND REQUEST] -> ${options.method || 'GET'} ${url}`, options.body || '');
@@ -734,7 +735,7 @@ export const generateQR = async (checkInId) => {
   }
 
   const checkIn = checkInResult.rows[0];
-  const baseUrl = process.env.PUBLIC_URL || 'https://sierra-madre-checkin.onrender.com';
+  const baseUrl = process.env.PUBLIC_URL || 'https://check-in-crucero-mouse-equipo.onrender.com';
   const payload = `${baseUrl}/api/check-in/boarding-pass/${idRegistro}`;
   const qrBase64 = await QRCode.toDataURL(payload);
   
@@ -850,27 +851,20 @@ export const registerLuggage = async (data) => {
   }
 
   // Payload oficial Interfaz 10 + tabla de piezas hacia E9 Equipaje (SIN KILOS)
+  // Contrato oficial Equipo 9 (POST https://vercel.app)
   const luggagePayload = {
-    id_registro: idRegistro,
-    id_envio: idEnvio,
-    id_cliente: infoRegistro.id_cliente_externo || String(infoRegistro.id_pasajero || idRegistro),
-    id_cabina: infoRegistro.num_cabina || 'PENDIENTE',
-    num_cabina: infoRegistro.num_cabina || 'PENDIENTE',
-    noReservacion: infoRegistro.num_reservacion || `RES-${idRegistro}`,
-    num_reservacion: infoRegistro.num_reservacion || `RES-${idRegistro}`,
-    nombreCompleto: infoRegistro.nombre_completo || 'Pasajero',
-    nombre_completo: infoRegistro.nombre_completo || 'Pasajero',
-        tipoEquipaje:
+    id_cabina: String(infoRegistro.num_cabina || 'PENDIENTE'),
+    horaRecepcion: new Date().toISOString(),
+    noReservacion: String(infoRegistro.num_reservacion || `RES-${idRegistro}`),
+    nombreCompleto: String(infoRegistro.nombre_completo || 'Pasajero'),
+    id_cliente: String(infoRegistro.id_cliente_externo || infoRegistro.id_pasajero || idRegistro),
+    tipoEquipaje:
       piezasRegistradas.length > 0
         ? `${cantidadPiezas} pieza(s): ${piezasRegistradas.map((pz) => pz.descripcion).join(', ')}`
-        : `${cantidadPiezas} pieza(s) ${isVip ? 'VIP' : 'Estándar'}`,
-
-    estado: infoRegistro.estado || 'En proceso',
-    horaRecepcion: new Date().toISOString(),
-    cantidad_piezas: cantidadPiezas,
-    es_vip: Boolean(isVip),
-    piezas: piezasRegistradas,
+        : `${cantidadPiezas} pieza(s) Estándar`,
+    estado: 'Recibido',
   };
+
 
   const targetLuggageUrl = (process.env.LUGGAGE_URL || LUGGAGE_URL).trim();
   let luggageSync = { sent: false, status: 'SKIPPED_NO_URL' };
