@@ -1259,12 +1259,13 @@ export const receiveBoardingOrLuggageUpdate = async (rawBody) => {
     [nuevoEstado, horaValida, JSON.stringify(rawBody), ids]
   );
 
-  await pool.query(
+    await pool.query(
     `UPDATE Envio_equipaje
-     SET estado = LEFT($1, 10), hora_recepcion_ext = $2, payload_externo = $3
-     WHERE id_registro = ANY($4::int[])`,
-    [nuevoEstado, horaValida, JSON.stringify(rawBody), ids]
+     SET estado = LEFT($1, 10)
+     WHERE id_registro = ANY($2::int[])`,
+    [nuevoEstado, ids]
   );
+
 
     return {
     actualizados: ids.length,
