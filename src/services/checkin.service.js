@@ -413,10 +413,24 @@ export const sendToReservations = async (checkInId) => {
 };
 
 // 4. PROCESAR PAGO (Interfaces 1 y 2 DATOS_TRANS / EDO_TRANS)
+// 4. PROCESAR PAGO (Interfaces 1 y 2 DATOS_TRANS / EDO_TRANS)
 export const processPayment = async (data) => {
-  const { checkInId, amount, documentNumber, ctaDest = 'CUENTA-CRUCERO', cvv = '123' } = data;
+  const { checkInId, amount, documentNumber, ctaDest = 'CUENTA-CRUCERO', cvv = '123', nomCompleto } = data;
   const idRegistro = Number(checkInId);
   const targetUrl = process.env.BANK_URL || BANK_URL;
+
+  let nombreTitular = nomCompleto ? String(nomCompleto).trim() : '';
+  if (!nombreTitular && idRegistro > 0) {
+    const paxRes = await pool.query(
+      `SELECT p.nombre_completo
+       FROM Registro_checkin rc
+       JOIN Reservacion r ON rc.id_reservacion = r.id_reservacion
+       JOIN Pasajero p ON r.id_pasajero = p.id_pasajero
+       WHERE rc.id_registro = $1`,
+      [idRegistro]
+    );
+    nombreTitular = paxRes.rows[0]?.nombre_completo || '';
+  }
 
   let result = null;
   let isBankOffline = false;
@@ -426,13 +440,14 @@ export const processPayment = async (data) => {
     result = await fetchExternalService(targetUrl, {
       method: 'POST',
       body: JSON.stringify({
-        numTarjeta: documentNumber,
-        nomCompleto: 'Pasajero Check-in', 
-        CVV: cvv,
-        ctaDest: ctaDest,
-        Monto: amount
+        numTarjeta: String(documentNumber),
+        nomCompleto: nombreTitular || 'Ana Lopez',
+        CVV: String(cvv),
+        ctaDest: String(ctaDest),
+        Monto: Number(amount)
       })
     });
+
 
     if (result.success === false) {
       const error = new Error('Payment declined');

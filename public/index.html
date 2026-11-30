@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -982,12 +982,16 @@ function renderCheckout() {
           <input id="pay-checkin-id" type="number" min="1" placeholder="Ej. 1">
         </div>
         <div>
-          <label for="pay-ctadest">ID Cliente / ctaDest (Banco)</label>
-          <input id="pay-ctadest" type="text" placeholder="ID cliente de Banco o vacío para auto">
+          <label for="pay-nom">Nombre Completo (nomCompleto)</label>
+          <input id="pay-nom" type="text" placeholder="Ej. Ana Lopez">
         </div>
         <div>
-          <label for="pay-card">Número de Tarjeta (opcional)</label>
-          <input id="pay-card" type="text" placeholder="4532015112830366">
+          <label for="pay-ctadest">ID Cliente / ctaDest (Banco)</label>
+          <input id="pay-ctadest" type="text" placeholder="Ej. CTA-0011">
+        </div>
+        <div>
+          <label for="pay-card">Número de Tarjeta (numTarjeta)</label>
+          <input id="pay-card" type="text" placeholder="4509111122223331">
         </div>
         <div>
           <label for="pay-cvv">CVV</label>
@@ -998,6 +1002,7 @@ function renderCheckout() {
           <input id="pay-amount" type="number" min="1" value="250">
         </div>
       </div>
+
       <div class="row mt">
         <button class="btn" onclick="ejecutarPagoBancoDirecto()">Enviar Cobro a Banco (DATOS_TRANS)</button>
       </div>
@@ -1042,6 +1047,7 @@ async function ejecutarCheckoutReal() {
 
 async function ejecutarPagoBancoDirecto() {
   const checkInId = Number($("#pay-checkin-id").value.trim());
+  const nomCompleto = $("#pay-nom").value.trim() || undefined;
   const ctaDest = $("#pay-ctadest").value.trim() || undefined;
   const documentNumber = $("#pay-card").value.trim() || undefined;
   const cvv = $("#pay-cvv").value.trim() || undefined;
@@ -1052,13 +1058,14 @@ async function ejecutarPagoBancoDirecto() {
     return toast("Ingresa Check-In ID y Monto válido", "warn");
   }
 
-  logTrace("DATOS_TRANS", `POST /api/check-in/pay (checkInId: ${checkInId}, ctaDest: ${ctaDest || 'AUTO'}, $${amount})`, "INFO");
+  logTrace("DATOS_TRANS", `POST /api/check-in/pay (checkInId: ${checkInId}, tit: ${nomCompleto || 'BD'}, ctaDest: ${ctaDest || 'AUTO'}, $${amount})`, "INFO");
   try {
     const res = await fetch('/api/check-in/pay', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ checkInId, amount, documentNumber, ctaDest, cvv })
+      body: JSON.stringify({ checkInId, nomCompleto, amount, documentNumber, ctaDest, cvv })
     });
+
     const data = await res.json();
     if (data.success) {
       const esFallback = data.data.fallbackMode;
