@@ -461,3 +461,49 @@ Alojada en **Neon** (`cruceroE11-db`, región Oregon) y conectada vía `DATABASE
 ### 4. Pendientes de Integración Externa (2 de 4)
 - **Equipo 5 · Reservaciones:** Comunicación y normalización de campos ya acordadas; pendiente configurar `RESERVATIONS_URL` / `RESERVATIONS_CONFIRM_URL` con su endpoint público en vivo y hacer prueba E2E.
 - **Equipo 10 · Cabinas (Área 4):** Base API `http://<IP-PUBLICA-O-TUNEL>:5000/api/v1` (healthcheck `GET /api/v1/salud`, cabinas `101–103` Estándar, `104–105` Familiar, `106–108` Suite). Pendiente que compartan su IP pública o túnel (`ngrok` / `trycloudflare`) y rutas exactas para configurar `CABIN_AVAILABILITY_URL` y `CABIN_CHECKOUT_URL` en Render.
+
+## Resumen Final del Día · 29 de Noviembre de 2026 (Estado General de Integración)
+
+### 1. Producción, Repositorio y Suite de Pruebas
+- **Servicio en Producción (Render):** `https://onrender.com` (`Live`)
+- **Documentación OpenAPI / Swagger:** `https://onrender.com/docs/`
+- **Repositorio Oficial (GitHub):** `https://github.com`
+- **Base de Datos (Neon PostgreSQL):** Esquema `PR11` limpio y operativo, precargado con el caso real **`RSV-ANA-01`** (`Ana Lopez`, `CTA-0011`, cabina `C1E01`, `Check-In ID = 1`).
+- **Calidad y Pruebas Automatizadas:** **10/10 tests pasando en verde (`vitest run`)** en `tests/health.test.js` (2) y `tests/integration.test.js` (8), manteniendo `.env` local aislado con los mocks `localhost:3001–3004` y las URLs reales de producción configuradas exclusivamente en Render (`Environment Variables`).
+
+---
+
+### 2. Estado de Integración con los 4 Equipos Vecinos
+
+#### 1) Equipo 1 · Banco (`DATOS_TRANS` / `EDO_TRANS`) — ✅ INTEGRADO Y PROBADO EN VIVO
+- **Contacto:** Cristopher (Equipo 1 · Banco).
+- **Variable en Render (`BANK_URL`):** `https://trycloudflare.com` *(túnel temporal de Cloudflare; actualizar en Render si se reinicia)*.
+- **Contrato y datos verificados:**
+  - `numTarjeta`: `"4509111122223331"`, `nomCompleto`: `"Ana Lopez"`, `CVV`: `"123"`, `ctaDest`: `"CTA-0011"`, `Monto`: `250.00` / `1000.00`.
+- **Ajustes realizados:** `processPayment` en `src/services/checkin.service.js` ahora toma `nomCompleto` del request o de la tabla `Pasajero` en Neon (eliminando el hardcode `'Pasajero Check-in'`), y `public/index.html` incluye el input `#pay-nom` en la tarjeta **Cobro Directo a Banco (`DATOS_TRANS`)**.
+- **Evidencia real:** `[OK EDO_TRANS] Aprobado · Folio: TRX-20261130-5841`.
+
+#### 2) Equipo 9 · Equipaje y Embarque (`API 10 · DATOS_PASAJERO`) — ✅ INTEGRADO Y PROBADO EN VIVO
+- **Variables en Render (`LUGGAGE_URL` y `BOARDING_URL`):** `https://vercel.app`
+- **Autenticación:** Ninguna (JSON directo sin Bearer token).
+- **Contrato aplicado (7 campos exactos):** `id_cabina`, `horaRecepcion`, `noReservacion`, `nombreCompleto`, `id_cliente`, `tipoEquipaje`, `estado`.
+- **Evidencia real devuelta por Vercel (`e9crucero.vercel.app`):**
+  - Registro de equipaje (`CHK-EQP`): **`Status 201 Created`** `{ idPasajero: 'P-001', noReservacion: 'RSV-ANA-01' }` (`DELIVERED`).
+  - Generación de pase de abordar / QR (`CHK-EMB`): **`Status 200 OK`** `{ idPasajero: 'P-001', noReservacion: 'RSV-ANA-01', actualizado: true }` (`DELIVERED`).
+- **Nota operativa:** Ambos envíos fueron confirmados con respuestas HTTP `201` y `200` desde su API en Vercel; el equipo vecino revisa su vista de frontend para reflejar los registros ya persistidos en su BD.
+
+#### 3) Equipo 5 · Reservaciones — 🔄 COMUNICACIÓN EN VIVO ESTABLECIDA (INBOUND DESDE JSX)
+- **Estado actual:** El equipo de Reservaciones ya conectó su frontend (`.jsx` en local) apuntando directamente a nuestro endpoint en Render (`POST /api/check-in/reservations`) con los campos normalizados.
+- **Pendiente menor:** Si Equipo 5 despliega un endpoint público de confirmación de vuelta (`ST05`), configurar `RESERVATIONS_URL` en Render; mientras tanto opera sin bloqueo mediante el fallback tolerante.
+
+#### 4) Equipo 10 · Cabinas (Área 4) — ⏳ PENDIENTE DE TÚNEL PÚBLICO (ACTUALMENTE EN LOCALHOST)
+- **Información recibida:** Base API `http://<IP>:5000/api/v1` (healthcheck `GET /api/v1/salud` -> `"base_de_datos": "ok"`), con catálogo visual `Cabina 101–103` (Estándar), `104–105` (Familiar) y `106–108` (Suite).
+- **Bloqueo actual:** Equipo 10 mantiene su servidor únicamente en red local (`localhost:5000`) sin túnel público (`cloudflared` o `ngrok`), por lo que Render no puede alcanzarlo de salida.
+- **Comportamiento del sistema:** Nuestro microservicio aplica tolerancia a fallos automática tanto en disponibilidad (`C2S3`) como en Check-out (`ST08-ST12`: `200 OK · Check-out completado, inspección de Cabinas pendiente de sincronización`) sin interrumpir la operación. Se les compartió nuestra URL de Render (`https://onrender.com/docs/`) por si conectan desde su pestaña **Conexiones**.
+
+---
+
+### 3. Checklist Rápido para Demo / Evaluación Final
+1. **Verificar túneles temporales antes de presentar:** Confirmar con Equipo 1 (Banco) si sigue activo `://trycloudflare.com` (actualizar `BANK_URL` en Render si cambió) y pedir a Equipo 10 (Cabinas) que abra `cloudflared tunnel --url http://localhost:5000` si desean probar inspección en vivo.
+2. **Datos maestros listos en producción (`https://onrender.com`):**
+   - Reservación: `RSV-ANA-01` | Pasajero: `Ana Lopez` | Cliente/Cuenta: `CTA-0011` | Tarjeta: `4509111122223331` | CVV: `123` | Monto: `250.00`.
