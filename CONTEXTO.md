@@ -388,3 +388,76 @@ Alojada en **Neon** (`cruceroE11-db`, región Oregon) y conectada vía `DATABASE
 ### Actualización de Marca a Crucero Mouse
 - **Branding:** Actualizado título, interfaz (`public/index.html`), Formato FR011, Pase QR, Swagger (`docs/swagger.json`) y `render.yaml` a **Crucero Mouse**.
 - **URL Activa en Render:** Verificar arriba en el dashboard de Render si el dominio activo quedó en `https://onrender.com` o conservó `https://onrender.com` para compartir el link definitivo en el grupo.
+
+## Avance de Integración · 29 de Noviembre de 2026 (Equipo 1 · Banco en Vivo)
+
+### 1. Despliegue Oficial Activo en Render
+- **URL Pública Oficial:** `https://onrender.com`
+- **Documentación Swagger:** `https://onrender.com/docs/`
+- **Estado:** `Live` en producción conectado a PostgreSQL en Neon (`PR11`).
+
+### 2. Integración Real y Verificada con Equipo 1 · Banco (`DATOS_TRANS` / `EDO_TRANS`)
+- **Contacto:** Cristopher (Equipo 1 · Banco).
+- **Endpoint externo configurado en Render (`BANK_URL`):** `https://trycloudflare.com` *(túnel temporal de Cloudflare; actualizar en Render -> Environment si se reinicia)*.
+- **Datos oficiales de prueba verificados con Banco:**
+  - `numTarjeta`: `"4509111122223331"`
+  - `nomCompleto`: `"Ana Lopez"`
+  - `CVV`: `"123"`
+  - `ctaDest`: `"CTA-0011"`
+  - `Monto`: `250.00` (y probado también con `$1000.00`)
+- **Prueba E2E exitosa en producción:**
+  - Envío `POST /api/check-in/pay` -> `POST /DATOS_TRANS` con titular `Ana Lopez`, cuenta `CTA-0011` y tarjeta `4509111122223331`.
+  - **Respuesta real recibida desde Banco:** `[OK EDO_TRANS] Aprobado · Folio: TRX-20261130-5841`.
+
+### 3. Cambios de Código Realizados (`src/services/checkin.service.js` y `public/index.html`)
+- **`src/services/checkin.service.js` (`processPayment`):**
+  - Se eliminó el valor hardcodeado `nomCompleto: 'Pasajero Check-in'` que provocaba errores `422` en Banco.
+  - Ahora toma `data.nomCompleto` si se envía en el body, o consulta automáticamente `p.nombre_completo` en PostgreSQL a partir de `checkInId` (`Registro_checkin -> Reservacion -> Pasajero`).
+  - Se aseguraron los tipos estrictos del contrato JSON (`String` para `numTarjeta`, `nomCompleto`, `CVV`, `ctaDest`, y `Number` para `Monto`).
+- **`public/index.html` (`renderCheckout` y `ejecutarPagoBancoDirecto`):**
+  - Se agregó el campo visible **`Nombre Completo (nomCompleto)`** (`#pay-nom`) en la tarjeta **Cobro Directo a Banco (Interfaz 1 · DATOS_TRANS)** para permitir probar titulares reales de Banco directamente desde la interfaz.
+
+### 4. Estado Actual de Base de Datos (Neon · PostgreSQL)
+- Se limpiaron los registros demo iniciales (`Ana Torres`) mediante `TRUNCATE ... RESTART IDENTITY CASCADE` conservando los catálogos (`Cabina`, `tipo_*`, `estado_*`).
+- Se registró la reservación real de prueba **`RSV-ANA-01`** a nombre de **`Ana Lopez`** (`CTA-0011`, cabina `C1E01`), con su `Check-In ID = 1` y transacción aprobada `TRX-20261130-5841` registrada en `public.cuenta`.
+
+### 5. Próximos Pendientes de Integración Externa
+- **Equipo 9 (Equipaje / Embarque):** Configurar `LUGGAGE_URL` / `BOARDING_URL` con header `Authorization: Bearer integracion-demo` en `src/services/checkin.service.js` y Render en cuanto entreguen URL de Vercel.
+- **Equipo 5 (Reservaciones):** Configurar `RESERVATIONS_CONFIRM_URL` cuando compartan su endpoint en vivo.
+- **Equipo 10 (Cabinas):** Configurar `CABIN_AVAILABILITY_URL` y `CABIN_CHECKOUT_URL` para sincronización automática de inspección y cargos en Check-out (`ST08-ST12`).
+
+## Avance de Integración · 29 de Noviembre de 2026 (Banco E1 y Equipaje/Embarque E9 en Vivo)
+
+### 1. Despliegue Oficial Activo en Render
+- **URL Pública Oficial:** `https://onrender.com`
+- **Documentación Swagger:** `https://onrender.com/docs/`
+- **Repositorio GitHub:** `https://github.com` (último commit verificado: `dde9df3`)
+- **Base de Datos:** PostgreSQL en Neon (`PR11`), limpiada con `TRUNCATE ... RESTART IDENTITY CASCADE` y precargada con el caso real de prueba `RSV-ANA-01` (`Ana Lopez`, `CTA-0011`, cabina `C1E01`, `Check-In ID = 1`).
+
+### 2. Integraciones Reales Conectadas y Verificadas en Producción (2 de 4)
+
+#### A. Equipo 1 · Banco (`DATOS_TRANS` / `EDO_TRANS`) — ✅ VERIFICADO EN VIVO
+- **Contacto:** Cristopher (Equipo 1 · Banco).
+- **Variable en Render (`BANK_URL`):** `https://trycloudflare.com` *(túnel temporal de Cloudflare; actualizar en Render -> Environment si se reinicia)*.
+- **Datos oficiales de prueba verificados:** `numTarjeta: "4509111122223331"`, `nomCompleto: "Ana Lopez"`, `CVV: "123"`, `ctaDest: "CTA-0011"`, `Monto: 250.00` / `1000.00`.
+- **Evidencia en Logs:** `[OK EDO_TRANS] Aprobado · Folio: TRX-20261130-5841`.
+
+#### B. Equipo 9 · Equipaje y Embarque (`API 10 · DATOS_PASAJERO`) — ✅ VERIFICADO EN VIVO
+- **URL oficial en Vercel (`LUGGAGE_URL` y `BOARDING_URL`):** `https://vercel.app`
+- **Autenticación:** Ninguna (JSON directo sin Bearer token).
+- **Contrato JSON aplicado (7 campos exactos):** `id_cabina`, `horaRecepcion`, `noReservacion`, `nombreCompleto`, `id_cliente`, `tipoEquipaje`, `estado`.
+- **Evidencia real recibida desde Vercel (Logs de Render):**
+  - Registro de equipaje (`POST /api/check-in/luggage` -> `POST /v1/datos-pasajero`): **`Status 201`** `{ idPasajero: 'P-001', noReservacion: 'RSV-ANA-01' }` (`DELIVERED`).
+  - Generación de QR / aviso de embarque (`GET /api/check-in/1/qr` -> `POST /v1/datos-pasajero`): **`Status 200`** `{ idPasajero: 'P-001', noReservacion: 'RSV-ANA-01', actualizado: true }` (`DELIVERED`).
+
+### 3. Cambios Aplicados en el Código
+- **`src/services/checkin.service.js`:**
+  - `processPayment`: usa `data.nomCompleto` o consulta `p.nombre_completo` en Neon por `checkInId` (eliminado el valor fijo `'Pasajero Check-in'`) y aplica tipos estrictos (`String` y `Number`).
+  - `BOARDING_URL` y `LUGGAGE_URL`: configurados por defecto a `https://vercel.app` con los 7 campos exactos del contrato de Equipo 9.
+  - `generateQR`: actualizado `baseUrl` por defecto a `https://onrender.com`.
+- **`public/index.html`:**
+  - Agregado el campo visible **`Nombre Completo (nomCompleto)`** (`#pay-nom`) en la tarjeta **Cobro Directo a Banco (`DATOS_TRANS`)**.
+
+### 4. Pendientes de Integración Externa (2 de 4)
+- **Equipo 5 · Reservaciones:** Comunicación y normalización de campos ya acordadas; pendiente configurar `RESERVATIONS_URL` / `RESERVATIONS_CONFIRM_URL` con su endpoint público en vivo y hacer prueba E2E.
+- **Equipo 10 · Cabinas (Área 4):** Base API `http://<IP-PUBLICA-O-TUNEL>:5000/api/v1` (healthcheck `GET /api/v1/salud`, cabinas `101–103` Estándar, `104–105` Familiar, `106–108` Suite). Pendiente que compartan su IP pública o túnel (`ngrok` / `trycloudflare`) y rutas exactas para configurar `CABIN_AVAILABILITY_URL` y `CABIN_CHECKOUT_URL` en Render.
