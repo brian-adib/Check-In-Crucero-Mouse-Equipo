@@ -1020,10 +1020,16 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv) =
         const extId = n >= 1 && n <= 8 ? n : n >= 101 && n <= 108 ? n - 100 : 1;
 
         const estadoCab = await fetchExternalService(`${cleanBase}/${extId}/estado`);
-        await fetchExternalService(`${cleanBase}/${extId}/salida`, { method: 'POST' });
+        await fetchExternalService(`${cleanBase}/${extId}/salida`, {
+          method: 'POST',
+          body: JSON.stringify({}),
+        });
 
-        const cargoDetectado = Number(estadoCab.cargo || estadoCab.monto || estadoCab.amount || 0);
-        const tieneDanos = Boolean(estadoCab.danos || estadoCab.tiene_danos || estadoCab.hasCharges || cargoDetectado > 0);
+        const listaDanos = Array.isArray(estadoCab.danos) ? estadoCab.danos : [];
+        const sumaDanos = listaDanos.reduce((acc, d) => acc + Number(d?.costo || d?.monto || d?.precio || 0), 0);
+        const cargoDetectado = Number(estadoCab.cargo || estadoCab.monto || estadoCab.amount || sumaDanos || 0);
+        const tieneDanos = Boolean(listaDanos.length > 0 || estadoCab.tiene_danos || estadoCab.hasCharges || cargoDetectado > 0);
+
         cabinReport = {
           ...estadoCab,
           hasCharges: tieneDanos && cargoDetectado > 0,
