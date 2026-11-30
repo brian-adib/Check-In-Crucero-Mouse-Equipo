@@ -3,10 +3,12 @@ import QRCode from 'qrcode';
 
 const RESERVATIONS_URL = process.env.RESERVATIONS_URL || 'http://localhost:3001/api/reservations/confirm';
 const BANK_URL = process.env.BANK_URL || 'http://localhost:3002/api/bank/charge';
-const CABIN_AVAILABILITY_URL = process.env.CABIN_AVAILABILITY_URL || 'http://localhost:3003/api/cabins/availability';
-const CABIN_CHECKOUT_URL = process.env.CABIN_CHECKOUT_URL || 'http://localhost:3003/api/cabins/checkout-report';
-const BOARDING_URL = process.env.BOARDING_URL || 'https://e9crucero.vercel.app';
-const LUGGAGE_URL = process.env.LUGGAGE_URL || 'https://e9crucero.vercel.app';
+const CABIN_AVAILABILITY_URL = process.env.CABIN_AVAILABILITY_URL || 'https://trycloudflare.com';
+const CABIN_CHECKOUT_URL = process.env.CABIN_CHECKOUT_URL || 'https://trycloudflare.com';
+const BOARDING_URL = process.env.BOARDING_URL || 'https://vercel.app';
+const LUGGAGE_URL = process.env.LUGGAGE_URL || 'https://vercel.app';
+
+
 
 
 async function fetchExternalService(url, options = {}) {
@@ -179,9 +181,21 @@ export const receiveExternalReservation = async (rawBody) => {
         `Pasajero ${i + 1}`
       ).slice(0, 100);
 
-      const idClienteExt =
-        (p.id_cliente || p.Id_cliente || p._id || cliObj._id || resObj.Id_cliente || null)?.toString().slice(0, 60) ||
-        null;
+            const idClienteExt =
+        (
+          p.id_cliente_externo ||
+          p.id_cliente ||
+          p.Id_cliente ||
+          p._id ||
+          cliObj.id_cliente_externo ||
+          cliObj._id ||
+          resObj.id_cliente_externo ||
+          resObj.Id_cliente ||
+          null
+        )
+          ?.toString()
+          .slice(0, 60) || null;
+
       const identificacion = (p.identificacion || cliObj.identificacion || null)?.toString().slice(0, 50) || null;
       const domicilio = (p.domicilio || cliObj.domicilio || null)?.toString().slice(0, 200) || null;
       const fechaNacimiento = p.fecha_nacimiento || p.birthDate || '1990-01-01';
@@ -582,19 +596,51 @@ export const assignCabin = async (data) => {
   let result = null;
   let isCabinServiceOffline = false;
 
-  try {
-    result = await fetchExternalService(`${targetUrl}/${encodeURIComponent(numCabina)}`);
-    const unavailableByMatrix =
-      result.enMantenimiento === true ||
-      result.enlazableReserva === false ||
-      (result.estatusOperativo &&
-        !['DISPONIBLE', 'ACTIVA', 'OPERATIVA'].includes(String(result.estatusOperativo).toUpperCase()));
+  // Mapear código visual ('101'-'108' o 'C1E01') al ID entero (1-8) que pide /api/v1/cabinas/{id}
+  const mapCabinExternalId = (code) => {
+    const digits = String(code || '').replace(/\D/g, '');
+    const n = Number(digits);
+    if (n >= 1 && n <= 8) return n;
+    if (n >= 101 && n <= 108) return n - 100;
+    return 1;
+  };
+  const externalCabinId = mapCabinExternalId(numCabina);
+  const isEquipo10Api = /\/api\/v1\/cabinas\/?$/i.test(targetUrl);
 
-    if (result.success === false || result.available === false || unavailableByMatrix) {
-      const error = new Error('Cabin is full, in maintenance, or not available');
-      error.code = 'ERR_CABIN_FULL';
-      error.statusCode = 409;
-      throw error;
+  try {
+    if (isEquipo10Api) {
+      const cleanBase = targetUrl.replace(/\/+$/, '');
+      const infoCab = await fetchExternalService(`${cleanBase}/${externalCabinId}`);
+      const est = String(infoCab.estado || infoCab.estatus || 'DISPONIBLE').toUpperCase();
+      if (est.includes('MANTEN') || est.includes('OCUPAD')) {
+        const error = new Error(`Cabina ${numCabina} no disponible (${est})`);
+        error.code = 'ERR_CABIN_FULL';
+        error.statusCode = 409;
+        throw error;
+      }
+      const checkinCab = await fetchExternalService(`${cleanBase}/${externalCabinId}/checkin`, {
+        method: 'POST',
+      });
+      result = {
+        ...infoCab,
+        ...checkinCab,
+        idCabina: externalCabinId,
+        categoriaTipo: infoCab.tipo || infoCab.categoria || parsedCabin.categoriaNombre,
+      };
+    } else {
+      result = await fetchExternalService(`${targetUrl}/${encodeURIComponent(numCabina)}`);
+      const unavailableByMatrix =
+        result.enMantenimiento === true ||
+        result.enlazableReserva === false ||
+        (result.estatusOperativo &&
+          !['DISPONIBLE', 'ACTIVA', 'OPERATIVA'].includes(String(result.estatusOperativo).toUpperCase()));
+
+      if (result.success === false || result.available === false || unavailableByMatrix) {
+        const error = new Error('Cabin is full, in maintenance, or not available');
+        error.code = 'ERR_CABIN_FULL';
+        error.statusCode = 409;
+        throw error;
+      }
     }
   } catch (err) {
     if (err.code === 'ERR_CABIN_FULL' || err.isBusinessRejection) {
@@ -604,6 +650,7 @@ export const assignCabin = async (data) => {
     isCabinServiceOffline = true;
     result = { fallback: true, cabin: numCabina, reason: err.message };
   }
+
 
   const categoriaFinal = (result.categoriaTipo || parsedCabin.categoriaNombre).slice(0, 50);
   const client = await pool.connect();
@@ -935,9 +982,30 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv) =
   let cabinReport;
   let cabinOffline = false;
 
-  if (numCabina) {
+    if (numCabina) {
+    const isEquipo10Checkout = /\/api\/v1\/cabinas\/?$/i.test(targetCabinCheckoutUrl);
     try {
-      cabinReport = await fetchExternalService(`${targetCabinCheckoutUrl}/${encodeURIComponent(numCabina)}`);
+      if (isEquipo10Checkout) {
+        const cleanBase = targetCabinCheckoutUrl.replace(/\/+$/, '');
+        const digits = String(numCabina).replace(/\D/g, '');
+        const n = Number(digits);
+        const extId = n >= 1 && n <= 8 ? n : n >= 101 && n <= 108 ? n - 100 : 1;
+
+        const estadoCab = await fetchExternalService(`${cleanBase}/${extId}/estado`);
+        await fetchExternalService(`${cleanBase}/${extId}/salida`, { method: 'POST' });
+
+        const cargoDetectado = Number(estadoCab.cargo || estadoCab.monto || estadoCab.amount || 0);
+        const tieneDanos = Boolean(estadoCab.danos || estadoCab.tiene_danos || estadoCab.hasCharges || cargoDetectado > 0);
+        cabinReport = {
+          ...estadoCab,
+          hasCharges: tieneDanos && cargoDetectado > 0,
+          amount: cargoDetectado,
+          encargado: estadoCab.encargado || 'Equipo 10 Cabinas',
+          reason: estadoCab.observaciones || estadoCab.descripcion || estadoCab.reason || 'Salida registrada en Cabinas',
+        };
+      } else {
+        cabinReport = await fetchExternalService(`${targetCabinCheckoutUrl}/${encodeURIComponent(numCabina)}`);
+      }
     } catch (err) {
       console.warn(`[FALLBACK CHECKOUT CABINAS] Cabinas no disponible (${err.message}). Inspección marcada pendiente.`);
       cabinOffline = true;
@@ -949,6 +1017,7 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv) =
       };
     }
   } else {
+
     cabinReport = {
       hasCharges: false,
       amount: 0,
