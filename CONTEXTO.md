@@ -507,3 +507,72 @@ Alojada en **Neon** (`cruceroE11-db`, región Oregon) y conectada vía `DATABASE
 1. **Verificar túneles temporales antes de presentar:** Confirmar con Equipo 1 (Banco) si sigue activo `://trycloudflare.com` (actualizar `BANK_URL` en Render si cambió) y pedir a Equipo 10 (Cabinas) que abra `cloudflared tunnel --url http://localhost:5000` si desean probar inspección en vivo.
 2. **Datos maestros listos en producción (`https://onrender.com`):**
    - Reservación: `RSV-ANA-01` | Pasajero: `Ana Lopez` | Cliente/Cuenta: `CTA-0011` | Tarjeta: `4509111122223331` | CVV: `123` | Monto: `250.00`.
+
+# BIBLIA DEL PROYECTO: CHECK-IN Y CHECK-OUT · CRUCERO MOUSE (EQUIPO 11 · PR11)
+
+## 1. Identidad del Proyecto e Infraestructura en Producción
+- **Sistema:** Microservicio de Check-in y Check-out · Crucero Mouse (Equipo 11 · Proyecto Integrador `PR11`).
+- **Stack:** Node.js + Express (ES Modules), Frontend SPA en `public/index.html`, Base de Datos PostgreSQL en Neon (`16 tablas normalizadas` del esquema `PR11`), Swagger UI (`/docs/`), Vitest + Supertest (`10/10 tests` en verde) y ESLint.
+- **URL Oficial en Producción (Render):** `https://onrender.com` *(la URL antigua `://onrender.com` quedó obsoleta)*.
+- **Documentación OpenAPI / Swagger:** `https://onrender.com/docs/`
+- **Repositorio GitHub:** `https://github.com` (rama `main`).
+- **Base de Datos Neon (PostgreSQL):**
+  - Esquema real de `public.registro_checkin`: `id_registro`, `id_reservacion`, `estado` (`'Completado'`, `'Finalizado'`), `fecha_hora`.
+  - Cobros y folios persistidos en `public.cuenta` enlazados por `id_registro`.
+  - Datos maestros listos: `RSV-ANA-01` (`Ana Lopez`, `CTA-0011`, cabina `C1E01`), `RSV-FAM-01` / `RSV-FAM-02` (`Sofia Ramirez`, `Mateo Ramirez`, grupo `FAM-RAMIREZ`), `RSV-TEST-09` (`Luis Fernando Vega`).
+
+---
+
+## 2. Resumen Cronológico por Fases (Lo que ya se construyó y validó)
+
+### Fase 1: Núcleo Backend, Base de Datos `PR11` y Swagger (`/docs/`)
+- Implementación de los endpoints REST completos (`/reservations`, `/initiate`, `/confirm-reservation`, `/cabin`, `/luggage`, `/:id/qr`, `/pay`, `/checkout`, `/:id/account`, `/boarding-pass/:id`).
+- Reglas de negocio blindadas: equipaje pieza por pieza en `JSONB` (sin peso en kilos), soporte para grupos familiares (`codigo_grupo`, `es_titular`), generación de QR en Base64 y tolerancia a fallos (`Fallback`) ante caída de microservicios vecinos.
+
+### Fase 2: Integración en Vivo con Equipo 1 · Banco (`DATOS_TRANS` / `EDO_TRANS`) — ✅ 100% VERIFICADO
+- **Contacto:** Cristopher (Equipo 1 · Banco).
+- **Variable en Render (`BANK_URL`):** `https://trycloudflare.com` *(túnel temporal de Cloudflare; actualizar en Render si se reinicia)*.
+- **Contrato verificado:** `numTarjeta: "4509111122223331"`, `nomCompleto: "Ana Lopez"`, `CVV: "123"`, `ctaDest: "CTA-0011"`, `Monto: 250.00` / `1000.00`.
+- **Ajustes realizados:** `processPayment` obtiene `nomCompleto` del request o de `Pasajero.nombre_completo` en Neon (eliminado el valor fijo `'Pasajero Check-in'`), y `public/index.html` expone el input `#pay-nom` en **Cobro Directo a Banco (`DATOS_TRANS`)**.
+- **Evidencia real:** `[OK EDO_TRANS] Aprobado · Folio: TRX-20261130-5841`.
+
+### Fase 3: Integración en Vivo con Equipo 9 · Equipaje y Embarque (`API 10 · DATOS_PASAJERO`) — ✅ 100% VERIFICADO
+- **Variables en Render (`LUGGAGE_URL` y `BOARDING_URL`):** `https://vercel.app`
+- **Contrato JSON exacto (7 campos, sin Bearer token):** `id_cabina`, `horaRecepcion`, `noReservacion`, `nombreCompleto`, `id_cliente`, `tipoEquipaje`, `estado`.
+- **Evidencia real en Vercel (`e9crucero.vercel.app`):**
+  - Registro de equipaje (`CHK-EQP`): `Status 201 Created` -> `{ idPasajero: 'P-001', noReservacion: 'RSV-ANA-01' }`, `P-002` (`RSV-TEST-09`), `P-003` (`RSV-FAM-01`).
+  - Generación de QR (`CHK-EMB`): `Status 200 OK` -> `{ actualizado: true }` (`DELIVERED`). Confirmado visualmente en su interfaz web.
+
+### Fase 4: Integración en Vivo con Equipo 5 · Reservaciones — ✅ 100% VERIFICADO (INBOUND)
+- El programador de Equipo 5 conectó su frontend (`.jsx`) directamente hacia nuestro endpoint público en Render (`POST /api/check-in/reservations`) con los campos normalizados (`id_cliente_externo`, `id_cliente`, `ID_cliente`).
+
+### Fase 5: Integración en Vivo con Equipo 10 · Cabinas (Área 4) — ✅ 100% VERIFICADO (IDA Y VUELTA)
+- **Variables en Render (`CABIN_AVAILABILITY_URL` y `CABIN_CHECKOUT_URL`):** `https://trycloudflare.com` *(túnel temporal de Cloudflare; actualizar en Render si se reinicia)*.
+- **Adaptador inteligente implementado en `src/services/checkin.service.js`:**
+  - Mapea códigos de cabina (`C1E01`–`C1E08` o `101`–`108`) a los IDs enteros `1`–`8` de Equipo 10.
+  - En **Check-in (`assignCabin`)**: consulta `GET /api/v1/cabinas/{id}` y ejecuta `POST /api/v1/cabinas/{id}/checkin`; si la cabina está en estado `DISPONIBLE` (y devuelve `409` por requerir reserva previa), ejecuta automáticamente `POST /api/v1/apartados` + `POST /api/v1/apartados/{id}/pago` y reintenta `/checkin` hasta dejarla **`OCUPADA`** en su interfaz.
+  - En **Check-out (`processCheckout`)**: consulta `GET /api/v1/cabinas/{id}/estado` (leyendo el arreglo `danos[]`) y ejecuta `POST /api/v1/cabinas/{id}/salida` con body `{ "dano": boolean }`, liberando la cabina de vuelta a **`DISPONIBLE`** en su pantalla (`Check-out successful. No extra charges.`).
+
+---
+
+## 3. Mejoras de UI, Documentación y Pruebas Implementadas
+- **UI (`public/index.html`):** Agregada la tabla dinámica **Historial de Check-outs Realizados** (`cargarHistorialCheckouts()`) en *Módulo Check-out* y el campo `Nombre Completo (nomCompleto)` en *Cobro Directo a Banco*.
+- **Swagger (`docs/swagger.json`):** Documentado `nomCompleto` y datos reales de prueba (`Ana Lopez`, `4509111122223331`, `CTA-0011`, `250`) en `/api/check-in/pay`.
+- **Tests (`tests/integration.test.js`):** Blindado `beforeAll()` con URLs `localhost:3001–3004` para que `npm test` (`10/10` tests) siempre pase sin depender del `.env` local.
+
+---
+
+## 4. Variables de Entorno Activas en Render (`Environment Variables`)
+- `DATABASE_URL`: PostgreSQL en Neon (`PR11`).
+- `BANK_URL`: `https://trycloudflare.com`
+- `LUGGAGE_URL`: `https://vercel.app`
+- `BOARDING_URL`: `https://vercel.app`
+- `CABIN_AVAILABILITY_URL`: `https://trycloudflare.com`
+- `CABIN_CHECKOUT_URL`: `https://trycloudflare.com`
+
+---
+
+## 5. Checklist Antes de la Presentación / Evaluación
+1. **Revisar túneles temporales (`trycloudflare.com`):** Confirmar con **Equipo 1 (Banco)** y **Equipo 10 (Cabinas)** si sus URLs de Cloudflare siguen vivas antes de presentar; si alguno reinició su túnel, actualizar `BANK_URL` o `CABIN_AVAILABILITY_URL` / `CABIN_CHECKOUT_URL` en Render -> Environment. *(Equipo 9 en Vercel y Render son fijos)*.
+2. **Orden recomendado de demo en vivo:**
+   - Seleccionar reserva -> Iniciar Check-in -> Registrar Equipaje (muestra `DELIVERED` en Equipo 9) -> Generar QR -> Asignar Cabina (`C1E02` -> cambia a `OCUPADA` en Equipo 10) -> Cobro en Banco (`Ana Lopez` -> `TRX-...` en Equipo 1) -> Ejecutar Check-out (`Check-out successful` + cabina vuelve a `DISPONIBLE` en Equipo 10 + aparece en *Historial de Check-outs Realizados*).
