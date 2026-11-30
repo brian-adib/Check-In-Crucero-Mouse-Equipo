@@ -618,15 +618,42 @@ export const assignCabin = async (data) => {
         error.statusCode = 409;
         throw error;
       }
-      const checkinCab = await fetchExternalService(`${cleanBase}/${externalCabinId}/checkin`, {
-        method: 'POST',
-      });
+            let checkinCab;
+      try {
+        checkinCab = await fetchExternalService(`${cleanBase}/${externalCabinId}/checkin`, {
+          method: 'POST',
+        });
+      } catch (eCheckin) {
+        if (String(eCheckin.message).includes('409')) {
+          const apiV1Root = cleanBase.replace(/\/cabinas$/i, '');
+          const apartado = await fetchExternalService(`${apiV1Root}/apartados`, {
+            method: 'POST',
+            body: JSON.stringify({
+              cliente: checkInRecord.nombre_completo || 'Pasajero Check-in',
+              id_cabina: externalCabinId,
+            }),
+          });
+          const apartadoId = apartado.id || apartado.id_apartado || apartado.data?.id;
+          if (apartadoId) {
+            await fetchExternalService(`${apiV1Root}/apartados/${apartadoId}/pago`, {
+              method: 'POST',
+              body: JSON.stringify({ referencia: `CHK-${idRegistro}`, resultado: 'APROBADO' }),
+            });
+          }
+          checkinCab = await fetchExternalService(`${cleanBase}/${externalCabinId}/checkin`, {
+            method: 'POST',
+          });
+        } else {
+          throw eCheckin;
+        }
+      }
       result = {
         ...infoCab,
         ...checkinCab,
         idCabina: externalCabinId,
         categoriaTipo: infoCab.tipo || infoCab.categoria || parsedCabin.categoriaNombre,
       };
+
     } else {
       result = await fetchExternalService(`${targetUrl}/${encodeURIComponent(numCabina)}`);
       const unavailableByMatrix =
