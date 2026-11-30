@@ -629,7 +629,8 @@ export const assignCabin = async (data) => {
           const apartado = await fetchExternalService(`${apiV1Root}/apartados`, {
             method: 'POST',
             body: JSON.stringify({
-              cliente: checkInRecord.nombre_completo || 'Pasajero Check-in',
+                            cliente: 'Pasajero Check-in',
+
               id_cabina: externalCabinId,
             }),
           });
