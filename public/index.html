@@ -1008,7 +1008,65 @@ function renderCheckout() {
       </div>
       <div id="pay-direct-result" class="mt"></div>
     </div>
+
+    <div class="card mt">
+      <div class="row sp">
+        <div>
+          <h3>Historial de Check-outs Realizados</h3>
+          <p class="mut">Registros cerrados en PostgreSQL (Neon) con cabina liberada y cuenta liquidada.</p>
+        </div>
+        <button class="btn ghost sm" onclick="cargarHistorialCheckouts()">Actualizar Historial</button>
+      </div>
+      <div class="scroll mt">
+        <table>
+          <thead>
+            <tr>
+              <th>Check-In ID</th>
+              <th>Reservación</th>
+              <th>Pasajero / Cliente</th>
+              <th>Cabina</th>
+              <th>Total Reserva</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-checkouts-body">
+            <tr><td colspan="6" class="mut">Cargando historial de check-outs...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   `;
+  cargarHistorialCheckouts();
+}
+
+async function cargarHistorialCheckouts() {
+  const tbody = document.getElementById('tabla-checkouts-body');
+  if (!tbody) return;
+  try {
+    const res = await fetch('/api/check-in/reservations');
+    const data = await res.json();
+    if (data.success && Array.isArray(data.data)) {
+      const cerrados = data.data.filter(r => r.estado_checkin === 'Finalizado');
+      if (cerrados.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="mut">Aún no hay check-outs finalizados registrados en Neon.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = cerrados.map(r => `
+        <tr>
+          <td><b>#${r.id_checkin || '--'}</b></td>
+          <td><b>${r.num_reservacion}</b></td>
+          <td>${r.nombre_completo}${r.id_cliente_externo ? `<br><small class="mut">ID: ${r.id_cliente_externo}</small>` : ''}</td>
+          <td>${r.num_cabina || 'Liberada'}</td>
+          <td>${r.total !== null && r.total !== undefined ? `$${Number(r.total).toLocaleString('es-MX')} MXN` : '--'}</td>
+          <td><span class="tag ok">${r.estado_checkin}</span></td>
+        </tr>
+      `).join('');
+    } else {
+      tbody.innerHTML = `<tr><td colspan="6" class="mut">No se pudo cargar el historial.</td></tr>`;
+    }
+  } catch {
+    tbody.innerHTML = `<tr><td colspan="6" class="mut">Error de conexión al consultar check-outs.</td></tr>`;
+  }
 }
 
 async function ejecutarCheckoutReal() {
@@ -1035,7 +1093,9 @@ async function ejecutarCheckoutReal() {
       logTrace("ST08-ST12", `200 OK · ${data.data.message}`, data.data.fallbackMode ? "WARN" : "OK");
       resDiv.innerHTML = `<p style="margin-top:10px;"><strong>${data.data.message}</strong></p>`;
       toast("Check-out completado", "ok");
+      cargarHistorialCheckouts();
     } else {
+
       logTrace("ST08-ST12", `Error: ${data.error?.message || 'Fallo'}`, "ERROR");
       resDiv.innerHTML = `<p style="color:#b91c1c;margin-top:10px;">❌ ${data.error?.message || 'Error en Check-out'}</p>`;
     }

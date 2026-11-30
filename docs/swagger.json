@@ -310,32 +310,34 @@
                   "checkInId",
                   "amount"
                 ],
-                "properties": {
+                                "properties": {
                   "checkInId": {
                     "type": "integer",
                     "example": 1
                   },
+                  "nomCompleto": {
+                    "type": "string",
+                    "description": "Nombre del titular de la tarjeta (si se omite, se obtiene del Check-in en Neon)",
+                    "example": "Ana Lopez"
+                  },
                   "amount": {
                     "type": "number",
-                    "example": 150
+                    "example": 250
                   },
                   "documentNumber": {
                     "type": "string",
-                    "example": "4532015112830366"
+                    "example": "4509111122223331"
                   },
                   "ctaDest": {
                     "type": "string",
-                    "example": "CLI-1001"
-                  },
-                  "nomCompleto": {
-                    "type": "string",
-                    "example": "Carlos Ruiz"
+                    "example": "CTA-0011"
                   },
                   "cvv": {
                     "type": "string",
                     "example": "123"
                   }
                 }
+
               }
             }
           }

@@ -5,7 +5,13 @@ import { pool } from '../src/db/client.js';
 
 describe('Flujo E2E de Check-in API (PR11 - 16 Tablas Oficiales + Fallback)', () => {
   beforeAll(() => {
+    process.env.RESERVATIONS_URL = 'http://localhost:3001/api/reservations/confirm';
+    process.env.BANK_URL = 'http://localhost:3002/api/bank/charge';
+    process.env.CABIN_AVAILABILITY_URL = 'http://localhost:3003/api/cabins/availability';
+    process.env.CABIN_CHECKOUT_URL = 'http://localhost:3003/api/cabins/checkout-report';
+    process.env.LUGGAGE_URL = 'http://localhost:3004/api/luggage/register';
     process.env.BOARDING_URL = 'http://localhost:3004/api/boarding/passengers';
+
 
     vi.spyOn(pool, 'query').mockImplementation((sql, params) => {
       if (sql.includes('ORDER BY r.id_reservacion DESC')) {
