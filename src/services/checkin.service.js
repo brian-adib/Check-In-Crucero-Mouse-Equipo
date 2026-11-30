@@ -11,6 +11,7 @@ const LUGGAGE_URL = process.env.LUGGAGE_URL || 'https://vercel.app';
 
 
 
+
 async function fetchExternalService(url, options = {}) {
   console.log(`[OUTBOUND REQUEST] -> ${options.method || 'GET'} ${url}`, options.body || '');
   const response = await fetch(url, {
@@ -892,12 +893,15 @@ export const registerLuggage = async (data) => {
     for (let i = 0; i < totalIterar; i++) {
       const piezaActual = listaPiezas ? listaPiezas[i] : null;
       const etiqueta = `TAG-${idRegistro}-${i + 1}`;
-      const tipoTxt = piezaActual?.tipo ? `[${piezaActual.tipo}] ` : '';
+            const tipoTxt = piezaActual?.tipo ? `[${piezaActual.tipo}] ` : '';
+      const descRaw = String(piezaActual?.descripcion || '').trim();
+      const yaTienePrefijo = /^\[[^\]]+\]/.test(descRaw);
       const descripcion = (
-        piezaActual?.descripcion
-          ? `${tipoTxt}${piezaActual.descripcion}`
+        descRaw
+          ? `${yaTienePrefijo ? '' : tipoTxt}${descRaw}`
           : `Maleta ${i + 1} de ${totalIterar}`
       ).slice(0, 100);
+
 
       piezasRegistradas.push({
         etiqueta,
@@ -1262,10 +1266,52 @@ export const receiveBoardingOrLuggageUpdate = async (rawBody) => {
     [nuevoEstado, horaValida, JSON.stringify(rawBody), ids]
   );
 
-  return {
+    return {
     actualizados: ids.length,
     registros: ids,
     estado_embarque: nuevoEstado,
     hora_recepcion_ext: horaValida.toISOString(),
+  };
+};
+
+// 11. SEMÁFORO DE SALUD DE MICROSERVICIOS VECINOS (GET /api/check-in/integrations-status)
+export const checkIntegrationsStatus = async () => {
+  const pingTarget = async (name, url, probePath = '') => {
+    const cleanUrl = String(url || '').trim();
+    if (!cleanUrl || cleanUrl.includes('localhost')) {
+      return { name, online: false, status: 'LOCAL_FALLBACK', url: cleanUrl };
+    }
+    const target = probePath ? `${cleanUrl.replace(/\/+$/, '')}${probePath}` : cleanUrl;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    try {
+      const resp = await fetch(target, { method: 'GET', signal: controller.signal });
+      clearTimeout(timer);
+      // Cualquier respuesta HTTP (< 500, incluso 404/405 de endpoint POST-only) confirma que el túnel/servidor está vivo
+      const online = resp.status < 500;
+      return { name, online, status: online ? `ONLINE (${resp.status})` : `ERROR (${resp.status})`, url: cleanUrl };
+    } catch (err) {
+      clearTimeout(timer);
+      return { name, online: false, status: 'OFFLINE / TUNEL CAIDO', error: err.message, url: cleanUrl };
+    }
+  };
+
+  const bankUrl = process.env.BANK_URL || BANK_URL;
+  const luggageUrl = process.env.LUGGAGE_URL || LUGGAGE_URL;
+  const cabinUrl = process.env.CABIN_AVAILABILITY_URL || CABIN_AVAILABILITY_URL;
+  const reservationsUrl = process.env.RESERVATIONS_URL || RESERVATIONS_URL;
+
+  const cabinHealthBase = cabinUrl.replace(/\/cabinas\/?$/i, '/salud');
+
+  const [banco, equipaje, cabinas, reservaciones] = await Promise.all([
+    pingTarget('Banco (E1)', bankUrl),
+    pingTarget('Equipaje/Embarque (E9)', luggageUrl),
+    pingTarget('Cabinas (E10)', cabinHealthBase),
+    pingTarget('Reservaciones (E5)', reservationsUrl),
+  ]);
+
+  return {
+    checkedAt: new Date().toISOString(),
+    services: { banco, equipaje, cabinas, reservaciones },
   };
 };
