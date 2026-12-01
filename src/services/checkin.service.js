@@ -938,7 +938,8 @@ export const generateQR = async (checkInId) => {
 
 // 7. REGISTRAR EQUIPAJE (ST07 + Interfaz 10 DATOS_PASAJERO sin kilos hacia E9 Equipaje)
 export const registerLuggage = async (data) => {
-  const { checkInId, bagCount, totalWeightKg, isVip, pieces } = data;
+  const { checkInId, bagCount, pieces } = data;
+
   const idRegistro = Number(checkInId);
   const listaPiezas = Array.isArray(pieces) && pieces.length > 0 ? pieces : null;
   const cantidadPiezas = listaPiezas ? listaPiezas.length : Math.max(0, Number(bagCount) || 0);
@@ -1353,13 +1354,16 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
   const cargosInboundCabinas = preCargosRes.rows;
   const totalInboundCabinas = cargosInboundCabinas.reduce((acc, c) => acc + Number(c.monto || 0), 0);
 
-  const montoRemoto = Boolean(cabinReport.hasCharges && cabinReport.amount > 0) ? Number(cabinReport.amount) : 0;
+  const repInfo = cabinReport || {};
+  const montoRemoto = repInfo.hasCharges && Number(repInfo.amount) > 0 ? Number(repInfo.amount) : 0;
+
   const totalACobrar = montoRemoto + totalInboundCabinas + manualTotal;
   const hasCharges = totalACobrar > 0;
 
   const desgloseCobro = [
     ...cargosInboundCabinas.map((c) => ({ concepto: c.descripcion, monto: Number(c.monto) })),
-    ...(montoRemoto > 0 ? [{ concepto: cabinReport.reason || 'Cargo reportado por Cabinas', monto: montoRemoto }] : []),
+    ...(montoRemoto > 0 ? [{ concepto: repInfo.reason || 'Cargo reportado por Cabinas', monto: montoRemoto }] : []),
+
     ...manualList
       .filter((m) => Number(m?.monto || 0) > 0)
       .map((m) => ({ concepto: `[${m.tipo || 'Cargo'}] ${m.concepto || 'Cargo adicional'}`, monto: Number(m.monto) })),

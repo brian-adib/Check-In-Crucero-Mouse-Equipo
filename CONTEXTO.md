@@ -576,3 +576,121 @@ Alojada en **Neon** (`cruceroE11-db`, región Oregon) y conectada vía `DATABASE
 1. **Revisar túneles temporales (`trycloudflare.com`):** Confirmar con **Equipo 1 (Banco)** y **Equipo 10 (Cabinas)** si sus URLs de Cloudflare siguen vivas antes de presentar; si alguno reinició su túnel, actualizar `BANK_URL` o `CABIN_AVAILABILITY_URL` / `CABIN_CHECKOUT_URL` en Render -> Environment. *(Equipo 9 en Vercel y Render son fijos)*.
 2. **Orden recomendado de demo en vivo:**
    - Seleccionar reserva -> Iniciar Check-in -> Registrar Equipaje (muestra `DELIVERED` en Equipo 9) -> Generar QR -> Asignar Cabina (`C1E02` -> cambia a `OCUPADA` en Equipo 10) -> Cobro en Banco (`Ana Lopez` -> `TRX-...` en Equipo 1) -> Ejecutar Check-out (`Check-out successful` + cabina vuelve a `DISPONIBLE` en Equipo 10 + aparece en *Historial de Check-outs Realizados*).
+
+# CONTEXTO MAESTRO DEL PROYECTO: CHECK-IN Y CHECK-OUT · CRUCERO MOUSE (EQUIPO 11 · PR11)
+
+## 1. Identidad del Proyecto e Infraestructura en Producción
+- **Sistema:** Microservicio de Check-in y Check-out · Crucero Mouse (Equipo 11 · Proyecto Integrador `PR11`).
+- **Stack Tecnológico:** Node.js + Express (ES Modules), Frontend SPA servido desde `public/index.html` (vanilla HTML/CSS/JS), Base de Datos PostgreSQL en Neon (`16 tablas normalizadas` del esquema `PR11`), Swagger UI (`/docs/`), pruebas automatizadas con Vitest + Supertest (`10/10 tests` en verde) y ESLint.
+- **URL Oficial en Producción (Render):** `https://onrender.com` *(la URL antigua `://onrender.com` quedó obsoleta y fue reemplazada)*.
+- **Documentación OpenAPI / Swagger en Vivo:** `https://onrender.com/docs/`
+- **Repositorio Oficial (GitHub):** `https://github.com` (rama principal `main`).
+- **Rutas exactas de archivos clave en el repo:**
+  - `src/services/checkin.service.js`
+  - `src/controllers/checkin.controller.js`
+  - `src/routes/checkin.route.js` *(singular `checkin.route.js`)*
+  - `public/index.html`
+  - `docs/swagger.json`
+  - `tests/integration.test.js` y `tests/health.test.js`
+
+---
+
+## 2. Base de Datos en la Nube (PostgreSQL en Neon)
+- **Ubicación:** Alojada en **Neon (PostgreSQL)** bajo la variable de entorno `DATABASE_URL` (configurada tanto en Render como en el `.env` local ignorado por Git).
+- **Esquema real (`16 tablas PR11`):**
+  - `public.registro_checkin`: `id_registro`, `id_reservacion` (FK entera hacia `reservacion`), `id_cabina`, `estado` (`'En proceso'`, `'Completado'`, `'Finalizado'`), `fecha_hora`.
+  - `public.reservacion`: `id_reservacion`, `id_pasajero`, `num_reservacion`, `fecha_embarque`, `fecha_desembarque`, `estado`, `payload_externo`, `id_evento_tour`, `nombre_viaje`, `puerto_salida`, `paquete`, `num_huespedes`, `total`, `fecha_emision`, `ultimos4_tarj`, `codigo_grupo`, `es_titular`.
+  - `public.cuenta`, `public.cargo`, `public.cobro`, `public.deposito` y `public.comprobante`: Persisten cargos extras, consumos/daños de cabina, pagos y folios bancarios (`TRX-...` o `PEND-...`).
+  - `public.reporte_estado`: Almacena inspecciones, consumos y daños recibidos desde Cabinas (`E10`) durante el Check-out.
+  - `public.envio_equipaje`: Depurada eliminando las columnas obsoletas `hora_recepcion_ext` y `payload_externo` (tanto en el SQL de actualización del backend como en la tabla física de Neon mediante `ALTER TABLE`).
+- **Limpieza y datos de prueba vigentes en Neon:**
+  - Se eliminaron registros antiguos de prueba (`RSV-EQ9-01`, `RSV-FAM-01`, `RSV-FAM-02`, `RSV-TEST-09`, `RSV-DEMO-01`, `RSV-DEMO-02`).
+  - Reservaciones activas limpias en Neon: `RSV-ANA-01` (`Ana Lopez`), `RSV-CM-104` (`Valeria Soto`, cabina `103`), `RSV-CM-105-1` / `RSV-CM-105-2` (`Diego Navarro` y `Camila Navarro`, cabina `104`).
+
+---
+
+## 3. Resumen Cronológico por Fases y Avances Recientes
+
+### Fase 1: Núcleo Backend, Base de Datos `PR11` y Swagger (`/docs/`)
+- Endpoints REST completos bajo `/api/check-in`:
+  - `POST /reservations` y `GET /reservations` (adaptador tolerante para reservas individuales y grupos familiares con `codigo_grupo`, `es_titular`, y mapeo de `id_cliente_externo` / `id_cliente` / `ID_cliente`).
+  - `POST /initiate` (`ST01`), `POST /confirm-reservation` (`ST05`), `POST /cabin` (`ST06`), `POST /luggage` (`ST07` — registro pieza por pieza en `JSONB`, sin peso en kilos y sin prefijos duplicados).
+  - `GET /:id/qr` (`SU02` — genera QR Base64 apuntando a `/api/check-in/boarding-pass/:id` y notifica a Embarque).
+  - `POST /pay` (`DATOS_TRANS` / `EDO_TRANS`), `POST /cabin-checkout-report` (inbound consumos/daños E10), `GET /:id/account`, `POST /checkout` (`ST08-ST12`), `GET /cabins`, `GET /integrations-status` y `GET /boarding-pass/:id`.
+- Blindaje de `tests/integration.test.js` (`beforeAll()` fuerza `localhost:3001–3004`) manteniendo `10/10` tests en verde.
+
+### Fase 2: Integración con Equipo 1 · Banco (`DATOS_TRANS` / `EDO_TRANS`) — ✅ VALIDADO CON LA MAESTRA
+- **Variable en Render (`BANK_URL`):** Túnel `https://*.trycloudflare.com` (verificar si cambió antes de cada prueba).
+- **Contrato verificado:** `numTarjeta`, `nomCompleto` (tomado dinámicamente de `Pasajero.nombre_completo`), `CVV`, `ctaDest`, `Monto`.
+- **Cobro en Check-out:** Corregido para enviar `Monto: Number(totalACobrar)` sumando tanto los cargos reportados previamente por Cabinas (E10) como cualquier cargo adicional en el cierre.
+
+### Fase 3: Integración con Equipo 9 · Equipaje y Embarque (`API 10 · DATOS_PASAJERO`) — ✅ VALIDADO CON LA MAESTRA
+- **Variables en Render (`LUGGAGE_URL` y `BOARDING_URL`):** `https://vercel.app`
+- **Contrato JSON exacto (7 campos, sin Bearer token):** `id_cabina`, `horaRecepcion`, `noReservacion`, `nombreCompleto`, `id_cliente`, `tipoEquipaje`, `estado`.
+
+### Fase 4: Integración con Equipo 5 · Reservaciones — ⚠️ PARCIAL (3/4 VALIDADAS)
+- Conexión inbound `POST /api/check-in/reservations` operativa; queda pendiente con Equipo 5 que envíen el campo `Total` correctamente mapeado en lugar de campos no estándar.
+
+### Fase 5: Normalización y Sincronización Bidireccional con Equipo 10 · Cabinas — ✅ IMPLEMENTADO
+- **Variables en Render (`CABIN_AVAILABILITY_URL` y `CABIN_CHECKOUT_URL`):** `https://trycloudflare.com` *(sin saltos de línea; además se blindó `.trim()` en `assignCabin`, `processCheckout`, `getCabins` y `checkIntegrationsStatus` para evitar errores `404` por caracteres invisibles en variables de entorno).*
+- **Normalización de Cabinas (`101`–`108`):**
+  - Se reemplazaron las claves compuestas (`C1E01`, `C2S3`, etc.) por el catálogo numérico oficial de Equipo 10: **`101` a `108`**, manteniendo retrocompatibilidad con códigos anteriores.
+  - `GET /api/check-in/cabins` y el **Paso 2 del Wizard** en `public/index.html` consultan en tiempo real `GET /api/v1/cabinas` de Equipo 10 para mostrar cada cabina con su estado operativo en vivo (`Disponible`, `Ocupada` o `Mantenimiento` bloqueada).
+  - `assignCabin` resuelve dinámicamente el `id` primario real en el listado de Equipo 10, ejecuta apartado + pago automático si responde `409` y marca la cabina como **`OCUPADA`** en su servidor.
+- **Recepción de Consumos/Daños y Comprobante Oficial de Check-out:**
+  - Nuevo endpoint inbound **`POST /api/check-in/cabin-checkout-report`** para que Equipo 10 envíe el detalle de `consumos[]` y `danos[]` de una cabina (`101`–`108`) o reservación, guardando el reporte en `reporte_estado` y los conceptos en `cargo`.
+  - Nuevo endpoint **`GET /api/check-in/:id/account`** que alimenta la **Tarjeta de Detalle de Consumos y Daños** en el Módulo Check-out de `public/index.html`.
+  - Al ejecutar **`POST /api/check-in/checkout`**, se liquida el saldo total contra **Banco (E1)**, se libera la cabina en Equipo 10 (`POST /api/v1/cabinas/{id}/salida`) y se genera en pantalla el **Formato Oficial de Comprobante de Cobro (`receipt`)** listo para imprimir o guardar en PDF.
+- **Documentación Swagger (`docs/swagger.json`):** Actualizada con las cabinas normalizadas (`101`–`108`), `POST /api/check-in/cabin-checkout-report` y `GET /api/check-in/{id}/account`.
+
+### Fase 6: Observabilidad y UX Operativa (`public/index.html`) — ✅ IMPLEMENTADO
+- **Semáforo de Salud en Vivo (`GET /api/check-in/integrations-status`):** Muestra en cabecera el estado en tiempo real de **Banco (E1)**, **Equipaje/Embarque (E9)**, **Cabinas (E10)** y **Reservaciones (E5)**, más botón **"Probar Red"**.
+- **Monitor de Tráfico de Microservicios:** Panel con botón **"Limpiar"** (`limpiarLogPanel()`).
+- **Historial Visual de Check-outs Realizados:** Tabla dinámica (`cargarHistorialCheckouts()`) en *Módulo Check-out*.
+
+---
+
+## 4. Pendientes Identificados en la Matriz de Conectividad (`Matriz_de_Conectividad_CRUCERO_MOUSE.xlsx`)
+1. **Bloque `EQ11` (Eventos Lanzador / Capturador):**
+   - Llenar la celda vacía de `CHK-RSV` en `EVENTOS LANZADOR` con la interfaz `11` (`REGIS_CHK`).
+   - Corregir la dirección de nombres en `EVENTOS CAPTURADOR` a `BCO-CHK`, `RSV-CHK (8)`, `EMB-CHK (10)` y `CAB-CHK (7)`.
+   - Agregar `CHK-RSV (11)` en la fila `E11` de la Matriz General superior.
+2. **Alineación de campos en interfaces:**
+   - Ajustar en la Interfaz `10` (`DATOS_PASAJERO`) la lista a los **7 campos reales** validados con Equipo 9 (sin `noPiezas`).
+   - Documentar junto con Equipo 10 los campos exactos del reporte de consumos y daños (`POST /api/check-in/cabin-checkout-report`) una vez que Equipo 10 confirme los nombres de sus atributos.
+
+---
+
+## 5. Reglas de Trabajo y Calidad Obligatorias
+1. **Leer antes de editar:** Nunca modificar código sin haber leído primero el contenido real y exacto del archivo.
+2. **Validación obligatoria antes de `git push`:** Correr `node --check <archivo>`, validar JSON en `docs/swagger.json` y ejecutar `npm test` (`vitest run` -> `2 passed`, `10 passed`).
+3. **Integridad de Variables en Render:** Evitar espacios o saltos de línea al pegar URLs en Render Environment (`CABIN_AVAILABILITY_URL` y `CABIN_CHECKOUT_URL` deben terminar exactamente en `/api/v1/cabinas`).
+
+
+## Avance de Integración · 30 de Noviembre de 2026 (Depuración BD, Normalización de Cabinas 101-108 y Reporte Inbound de Consumos/Daños)
+
+### 1. Depuración de Base de Datos en Neon (PostgreSQL)
+- **Limpieza de tabla `public.envio_equipaje`:** Se eliminaron las columnas obsoletas `hora_recepcion_ext` y `payload_externo` tanto en `receiveBoardingOrLuggageUpdate` (`src/services/checkin.service.js`) como en la tabla física de Neon mediante `ALTER TABLE ... DROP COLUMN IF EXISTS`.
+- **Depuración de reservaciones de prueba:** Se eliminaron de forma íntegra (respetando llaves foráneas en `cargo`, `comprobante`, `cuenta`, `envio_equipaje`, `reporte_estado`, `solicitud_cabina`, `solicitud_correcion`, `registro_checkin`, `reservacion` y `pasajero`) los registros anteriores (`RSV-EQ9-01`, `RSV-FAM-01`, `RSV-FAM-02`, `RSV-TEST-09`, `RSV-DEMO-01`, `RSV-DEMO-02`).
+- **Registros activos vigentes en Neon:** `RSV-ANA-01` (`Ana Lopez`), `RSV-CM-104` (`Valeria Soto`, cabina `103`) y `RSV-CM-105-1` / `RSV-CM-105-2` (`Diego Navarro` y `Camila Navarro`, cabina `104`).
+
+### 2. Estado de Revisión de Conexiones (3 de 4 Validadas con la Maestra)
+- **Equipo 1 · Banco (`DATOS_TRANS` / `EDO_TRANS`):** Validado en vivo. Corregido `processCheckout` para enviar `Monto: Number(totalACobrar)` al liquidar cargos acumulados de cabina.
+- **Equipo 9 · Equipaje y Embarque (`API 10 · DATOS_PASAJERO`):** Validado en vivo.
+- **Equipo 5 · Reservaciones:** Validado flujo inbound `POST /api/check-in/reservations` (pendiente con E5 que envíen el campo `Total` correctamente mapeado en lugar de campos no estándar).
+- **Equipo 10 · Cabinas (En sincronización final):**
+  - Se blindó `.trim()` en `CABIN_AVAILABILITY_URL`, `CABIN_CHECKOUT_URL` y `BANK_URL` dentro de `assignCabin`, `getCabins`, `processCheckout` y `checkIntegrationsStatus` para evitar errores `404` por saltos de línea invisibles en Render.
+  - Se implementó resolución dinámica del `id` primario real desde `GET /api/v1/cabinas` de Equipo 10 y uso del nombre real del pasajero en `POST /api/v1/apartados`.
+
+### 3. Normalización de Cabinas (`101`–`108`), Disponibilidad en Vivo y Comprobante de Check-out
+- **Catálogo Normalizado (`101`–`108`):** `normalizeCabinNumber` y `parseCabinCode` en `src/services/checkin.service.js` operan directamente con los números reales de Equipo 10 (`101` a `108`), manteniendo compatibilidad con códigos legados.
+- **Disponibilidad / Mantenimiento en Vivo (`GET /api/check-in/cabins` y Paso 2 en `public/index.html`):** Consulta en tiempo real `GET /api/v1/cabinas` de Equipo 10 para mostrar cada cabina con su estado (`Disponible`, `Ocupada` o `Mantenimiento` bloqueada).
+- **Endpoint Inbound de Consumos y Daños (`POST /api/check-in/cabin-checkout-report` y `GET /api/check-in/:id/account`):**
+  - Permite que Equipo 10 envíe el detalle de `consumos[]` y `danos[]` ocurrido durante la estancia, persistiendo el reporte en `reporte_estado` y los conceptos en `cargo`.
+  - En el Módulo Check-out (`public/index.html`) se incorporó la **Tarjeta de Detalle de Consumos y Daños** y el **Formato Oficial de Comprobante de Cobro (`receipt`)** imprimible tras liquidar con Banco.
+- **Documentación Swagger (`docs/swagger.json`):** Actualizada con las cabinas normalizadas `101`–`108`, `POST /api/check-in/cabin-checkout-report` y `GET /api/check-in/{id}/account`.
+
+### 4. Pendientes Detectados en la Matriz de Conectividad (`Matriz_de_Conectividad_CRUCERO_MOUSE.xlsx`)
+- Completar en `EQ11 · EVENTOS LANZADOR` la interfaz `11` (`REGIS_CHK`) para `CHK-RSV` y reflejarla en la fila `E11` de la Matriz General.
+- Corregir en `EQ11 · EVENTOS CAPTURADOR` los nombres de dirección a `BCO-CHK`, `RSV-CHK (8)`, `EMB-CHK (10)` y `CAB-CHK (7)`.
+- Alinear junto con Equipo 10 los nombres exactos de los campos de `consumos` y `danos` en la Matriz de Conectividad una vez confirmados por su backend.

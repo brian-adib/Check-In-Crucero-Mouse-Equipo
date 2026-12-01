@@ -357,22 +357,22 @@
     },
     "/api/check-in/cabins": {
       "get": {
-        "summary": "Listar Cabinas",
-        "description": "Devuelve las cabinas registradas en la tabla Cabina.",
+        "summary": "Listar Cabinas en Vivo (101 - 108 · Disponible / Ocupada / Mantenimiento)",
+        "description": "Consulta en tiempo real el catálogo de cabinas (101 a 108) desde Cabinas (Equipo 10) con fallback a PostgreSQL Neon.",
         "responses": {
           "200": {
-            "description": "Lista de cabinas"
+            "description": "Lista de cabinas con estado operativo en vivo"
           }
         },
         "tags": [
-          "Check-in (E11)"
+          "Cabinas (E10)"
         ]
       }
     },
     "/api/check-in/cabin": {
       "post": {
         "summary": "Asignar Cabina Normalizada (ST06 · Interfaz 7 DISPONIBILIDAD_CABINAS + Upgrade a Banco)",
-        "description": "Consulta disponibilidad a E10 Cabinas (con Fallback), asigna la cabina a todo el grupo familiar (codigo_grupo) y si la categoría elegida (ej. C2S3 = Cubierta 2 Suite 3) supera el paquete contratado, registra un cargo extra y dispara la transacción a E1 Banco (DATOS_TRANS).",
+        "description": "Consulta disponibilidad en vivo a E10 Cabinas (números 101-108), asigna la cabina y si la categoría elegida supera el paquete contratado, dispara el cobro de upgrade a E1 Banco (DATOS_TRANS).",
         "requestBody": {
           "required": true,
           "content": {
@@ -390,7 +390,7 @@
                   },
                   "cabinId": {
                     "type": "string",
-                    "example": "C2S3"
+                    "example": "104"
                   },
                   "forceUpgrade": {
                     "type": "boolean",
@@ -401,6 +401,7 @@
             }
           }
         },
+
         "responses": {
           "200": {
             "description": "Cabina asignada (y cobro de Upgrade enviado a Banco si aplica)"
@@ -534,10 +535,120 @@
         ]
       }
     },
+    "/api/check-in/cabin-checkout-report": {
+      "post": {
+        "summary": "Recibir Reporte de Consumos y Daños desde Cabinas (E10 -> E11)",
+        "description": "Endpoint inbound para que el microservicio de Cabinas (Equipo 10) envíe el desglose de consumos y daños de la cabina (101-108) antes de liquidar el Check-out con Banco (Equipo 1).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "numeroCabina": {
+                    "type": "string",
+                    "example": "104"
+                  },
+                  "idCabina": {
+                    "type": "integer",
+                    "example": 4
+                  },
+                  "checkInId": {
+                    "type": "integer",
+                    "example": 1
+                  },
+                  "noReservacion": {
+                    "type": "string",
+                    "example": "RSV-CM-104"
+                  },
+                  "encargado": {
+                    "type": "string",
+                    "example": "Inspección Cabinas E10"
+                  },
+                  "consumos": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "descripcion": {
+                          "type": "string",
+                          "example": "Minibar · Bebidas y snacks"
+                        },
+                        "monto": {
+                          "type": "number",
+                          "example": 320
+                        }
+                      }
+                    }
+                  },
+                  "danos": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "descripcion": {
+                          "type": "string",
+                          "example": "Toalla de playa extraviada"
+                        },
+                        "monto": {
+                          "type": "number",
+                          "example": 250
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Detalle de consumos y daños guardado en cuenta para Check-out"
+          },
+          "404": {
+            "description": "No se encontró Check-in activo para la cabina o reservación"
+          }
+        },
+        "tags": [
+          "Cabinas (E10)"
+        ]
+      }
+    },
+    "/api/check-in/{id}/account": {
+      "get": {
+        "summary": "Consultar Detalle de Cuenta, Consumos, Daños y Comprobante",
+        "description": "Devuelve los cargos pendientes reportados por Cabinas (E10), los cargos ya cobrados y los folios bancarios de un Check-in.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Detalle de cargos pendientes, pagados y reportes de cabina"
+          },
+          "404": {
+            "description": "Check-in no encontrado"
+          }
+        },
+        "tags": [
+          "Banco y Check-out (E1)"
+        ]
+      }
+    },
     "/api/check-in/checkout": {
       "post": {
-        "summary": "Procesar Check-out (ST08-ST12 · Cabinas + Banco DATOS_TRANS)",
-        "description": "Consulta daños a E10 Cabinas (reporte_estado), cobra cargos extra con E1 Banco y cierra cuenta.",
+        "summary": "Procesar Check-out y Liquidación con Comprobante (ST08-ST12 · Cabinas + Banco DATOS_TRANS)",
+        "description": "Suma los consumos y daños reportados por E10 Cabinas, cobra el total a E1 Banco (DATOS_TRANS), libera la cabina y emite el comprobante oficial de liquidación.",
+
         "requestBody": {
           "required": true,
           "content": {
