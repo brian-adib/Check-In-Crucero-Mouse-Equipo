@@ -1164,10 +1164,18 @@ export const receiveCabinCheckoutReport = async (rawBody) => {
      WHERE ($1 > 0 AND rc.id_registro = $1)
         OR ($2 <> '' AND (r.num_reservacion = $2 OR r.codigo_grupo = $2))
         OR ($3 <> '' AND c.num_cabina = $3 AND rc.estado = 'En proceso')
-     ORDER BY rc.id_registro DESC
+     ORDER BY
+       CASE
+         WHEN $1 > 0 AND rc.id_registro = $1 THEN 0
+         WHEN $2 <> '' AND r.num_reservacion = $2 THEN 1
+         WHEN $2 <> '' AND r.codigo_grupo = $2 THEN 2
+         ELSE 3
+       END,
+       rc.id_registro DESC
      LIMIT 1`,
     [checkInIdParam, noReservacion, numCabina]
   );
+
 
   if (regRes.rows.length === 0) {
     const e = new Error('No se encontró un Check-in activo para la cabina o reservación indicada');
