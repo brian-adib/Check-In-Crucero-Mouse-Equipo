@@ -54,12 +54,39 @@ export const receiveExternalReservation = async (rawBody) => {
       ? { ...rawBody, ...rawBody.data }
       : rawBody;
 
-  const resObj = root.reservacion && typeof root.reservacion === 'object' ? root.reservacion : root;
-  const cliObj = root.cliente && typeof root.cliente === 'object' ? root.cliente : root;
-  const viajeObj = root.viaje && typeof root.viaje === 'object' ? root.viaje : root;
+  const origen =
+    root.origen_reservaciones && typeof root.origen_reservaciones === 'object'
+      ? root.origen_reservaciones
+      : {};
+
+  const resObj =
+    root.reservacion && typeof root.reservacion === 'object'
+      ? root.reservacion
+      : origen.reservacion && typeof origen.reservacion === 'object'
+      ? origen.reservacion
+      : root;
+
+  const cliObj =
+    root.cliente && typeof root.cliente === 'object'
+      ? root.cliente
+      : origen.cliente && typeof origen.cliente === 'object'
+      ? origen.cliente
+      : resObj.cliente && typeof resObj.cliente === 'object'
+      ? resObj.cliente
+      : root;
+
+  const viajeObj =
+    root.viaje && typeof root.viaje === 'object'
+      ? root.viaje
+      : origen.viaje && typeof origen.viaje === 'object'
+      ? origen.viaje
+      : resObj.viaje && typeof resObj.viaje === 'object'
+      ? resObj.viaje
+      : root;
 
   const baseCode = String(
-    resObj.Folio_reservacion ||
+    root.clave_reserva ||
+      resObj.Folio_reservacion ||
       resObj.folio_reservacion ||
       resObj.folio ||
       resObj.num_reservacion ||
@@ -77,6 +104,7 @@ export const receiveExternalReservation = async (rawBody) => {
     (
       resObj.categoriaTipo ||
       resObj.tipoCamarote ||
+      root.cabina ||
       resObj.Paquete ||
       resObj.paquete ||
       null
@@ -87,24 +115,41 @@ export const receiveExternalReservation = async (rawBody) => {
   const rawCabina =
     resObj.numeroCabina ||
     resObj.num_cabina ||
+    root.cabina ||
     resObj.cabina ||
     resObj.cabinNumber ||
     idCabinaExt ||
     resObj.tipoCamarote ||
     'PENDIENTE';
-    const numCabina = String(rawCabina).trim().slice(0, 40);
+  const numCabina = String(rawCabina).trim().slice(0, 40);
 
   const salidaRaw =
-    resObj.Fecha_salida || resObj.fecha_salida || resObj.fecha_embarque || viajeObj.fechaSalida || resObj.embarkDate;
+    root.fecha_embarque ||
+    resObj.Fecha_salida ||
+    resObj.fecha_salida ||
+    resObj.fecha_embarque ||
+    viajeObj.fechaSalida ||
+    resObj.embarkDate;
   const fechaEmbarque = safeIsoDate(salidaRaw);
 
   const diasViaje = Number(viajeObj.duracionDias || resObj.duracionDias || 7);
-  const regresoRaw = resObj.Fecha_regreso || resObj.fecha_regreso || resObj.fecha_desembarque || resObj.disembarkDate;
+  const regresoRaw =
+    root.fecha_desembarque ||
+    resObj.Fecha_regreso ||
+    resObj.fecha_regreso ||
+    resObj.fecha_desembarque ||
+    resObj.disembarkDate;
   const fechaDesembarque = safeIsoDate(regresoRaw, new Date(new Date(fechaEmbarque).getTime() + diasViaje * 86400000));
 
-
   const idEventoTour =
-    (resObj['Id_evento/Id_tour'] || resObj.Id_evento || resObj.Id_tour || viajeObj._id || resObj.viaje || null)
+    (
+      resObj.evento?.idEvento ||
+      resObj['Id_evento/Id_tour'] ||
+      resObj.Id_evento ||
+      resObj.Id_tour ||
+      viajeObj._id ||
+      null
+    )
       ?.toString()
       .slice(0, 60) || null;
   const nombreViaje =
@@ -113,14 +158,35 @@ export const receiveExternalReservation = async (rawBody) => {
       .slice(0, 120) || null;
   const puertoSalida =
     (resObj.Puerto_salida || resObj.puerto_salida || viajeObj.puertoSalida || null)?.toString().slice(0, 80) || null;
-  const paquete = (resObj.Paquete || resObj.paquete || resObj.tipoCamarote || null)?.toString().slice(0, 80) || null;
-  const numHuespedes = Math.max(1, Number(resObj.Num_huespedes || resObj.num_huespedes || resObj.numeroPasajeros || 1));
+  const paquete =
+    (resObj.Paquete || resObj.paquete || resObj.tipoCamarote || root.cabina || null)?.toString().slice(0, 80) || null;
+  const numHuespedes = Math.max(
+    1,
+    Number(
+      resObj.Num_huespedes ||
+        resObj.num_huespedes ||
+        resObj.numeroPasajeros ||
+        (Array.isArray(root.pasajeros) ? root.pasajeros.length : 1)
+    )
+  );
+
+  const rawTotal =
+    resObj.Total ??
+    resObj.total ??
+    resObj.importe ??
+    resObj.pago?.montoCobrado ??
+    root.Total ??
+    root.total ??
+    root.importe;
   const totalMonto =
-    resObj.Total !== undefined ? Number(resObj.Total) : resObj.importe !== undefined ? Number(resObj.importe) : null;
+    rawTotal !== undefined && rawTotal !== null && rawTotal !== '' ? Number(rawTotal) : null;
+
   const fechaEmision = resObj.Fecha_emision || resObj.fecha_emision || resObj.createdAt || new Date().toISOString();
   const estatusRaw = String(resObj.Estatus || resObj.estado || 'Vigente').slice(0, 20);
+  const tarjDirecta = String(resObj.pago?.ultimos4 || '').replace(/\D/g, '');
   const tarjRaw = String(resObj.Num_tarj || resObj.num_tarj || resObj.pago?.numeroTarjeta || '').replace(/\D/g, '');
-  const ultimos4Tarj = tarjRaw.length >= 4 ? tarjRaw.slice(-4) : null;
+  const ultimos4Tarj =
+    tarjDirecta.length === 4 ? tarjDirecta : tarjRaw.length >= 4 ? tarjRaw.slice(-4) : null;
 
   let rawList = Array.isArray(root.pasajeros)
     ? root.pasajeros
@@ -130,7 +196,7 @@ export const receiveExternalReservation = async (rawBody) => {
 
   if (!rawList) {
     const titular = {
-      id_cliente: cliObj._id || resObj.Id_cliente || resObj.id_cliente || resObj.cliente || null,
+      id_cliente: cliObj.idCliente || cliObj._id || resObj.Id_cliente || resObj.id_cliente || null,
       nombre_completo: cliObj.nombreCompleto || cliObj.nombre_completo || cliObj.nombre || 'Titular Reserva',
       identificacion: cliObj.identificacion || null,
       telefono: cliObj.telefono || null,
@@ -139,7 +205,7 @@ export const receiveExternalReservation = async (rawBody) => {
       fecha_nacimiento: cliObj.fechaNacimiento || cliObj.fecha_nacimiento || '1990-01-01',
       nacionalidad: cliObj.nacionalidad || 'Mexicana',
     };
-        titular.parentesco = 'Titular';
+    titular.parentesco = 'Titular';
     rawList = [titular];
     for (let h = 2; h <= numHuespedes; h++) {
       rawList.push({
@@ -150,7 +216,6 @@ export const receiveExternalReservation = async (rawBody) => {
         nacionalidad: titular.nacionalidad,
       });
     }
-
   }
 
   const client = await pool.connect();
@@ -182,12 +247,14 @@ export const receiveExternalReservation = async (rawBody) => {
         `Pasajero ${i + 1}`
       ).slice(0, 100);
 
-            const idClienteExt =
+      const idClienteExt =
         (
           p.id_cliente_externo ||
           p.id_cliente ||
           p.Id_cliente ||
+          p.idCliente ||
           p._id ||
+          cliObj.idCliente ||
           cliObj.id_cliente_externo ||
           cliObj._id ||
           resObj.id_cliente_externo ||
