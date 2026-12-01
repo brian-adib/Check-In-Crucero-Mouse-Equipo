@@ -579,7 +579,7 @@ export const assignCabin = async (data) => {
   const idRegistro = Number(checkInId);
   const parsedCabin = parseCabinCode(cabinId);
   const numCabina = parsedCabin.codigo;
-  const targetUrl = process.env.CABIN_AVAILABILITY_URL || CABIN_AVAILABILITY_URL;
+  const targetUrl = (process.env.CABIN_AVAILABILITY_URL || CABIN_AVAILABILITY_URL).trim();
 
   const resInfo = await pool.query(
     `SELECT r.paquete, r.ultimos4_tarj, p.nombre_completo, p.id_cliente_externo
@@ -597,21 +597,32 @@ export const assignCabin = async (data) => {
   let result = null;
   let isCabinServiceOffline = false;
 
-  // Mapear código visual ('101'-'108' o 'C1E01') al ID entero (1-8) que pide /api/v1/cabinas/{id}
-  const mapCabinExternalId = (code) => {
-    const digits = String(code || '').replace(/\D/g, '');
-    const n = Number(digits);
-    if (n >= 1 && n <= 8) return n;
-    if (n >= 101 && n <= 108) return n - 100;
-    return 1;
-  };
-  const externalCabinId = mapCabinExternalId(numCabina);
   const isEquipo10Api = /\/api\/v1\/cabinas\/?$/i.test(targetUrl);
 
   try {
     if (isEquipo10Api) {
       const cleanBase = targetUrl.replace(/\/+$/, '');
-      const infoCab = await fetchExternalService(`${cleanBase}/${externalCabinId}`);
+      const digits = String(numCabina || '').replace(/\D/g, '');
+      const n = Number(digits);
+      const targetNumStr = n >= 1 && n <= 8 ? String(100 + n) : String(n || 101);
+
+      const listaResp = await fetchExternalService(cleanBase);
+      const listaCabinas = Array.isArray(listaResp)
+        ? listaResp
+        : Array.isArray(listaResp?.data)
+        ? listaResp.data
+        : Array.isArray(listaResp?.cabinas)
+        ? listaResp.cabinas
+        : [];
+      const cabEncontrada = listaCabinas.find(
+        (c) =>
+          String(c.numero || c.num_cabina || '').includes(targetNumStr) ||
+          String(c.nombre || '').includes(targetNumStr)
+      );
+      const externalCabinId =
+        cabEncontrada?.id || cabEncontrada?.id_cabina || (n >= 1 && n <= 8 ? n : n >= 101 && n <= 108 ? n - 100 : 1);
+
+      const infoCab = cabEncontrada || (await fetchExternalService(`${cleanBase}/${externalCabinId}`));
       const est = String(infoCab.estado || infoCab.estatus || 'DISPONIBLE').toUpperCase();
       if (est.includes('MANTEN') || est.includes('OCUPAD')) {
         const error = new Error(`Cabina ${numCabina} no disponible (${est})`);
@@ -619,7 +630,8 @@ export const assignCabin = async (data) => {
         error.statusCode = 409;
         throw error;
       }
-            let checkinCab;
+
+      let checkinCab;
       try {
         checkinCab = await fetchExternalService(`${cleanBase}/${externalCabinId}/checkin`, {
           method: 'POST',
@@ -630,8 +642,7 @@ export const assignCabin = async (data) => {
           const apartado = await fetchExternalService(`${apiV1Root}/apartados`, {
             method: 'POST',
             body: JSON.stringify({
-                            cliente: 'Pasajero Check-in',
-
+              cliente: paxData.nombre_completo || 'Pasajero Check-in',
               id_cabina: externalCabinId,
             }),
           });
@@ -655,6 +666,7 @@ export const assignCabin = async (data) => {
         idCabina: externalCabinId,
         categoriaTipo: infoCab.tipo || infoCab.categoria || parsedCabin.categoriaNombre,
       };
+
 
     } else {
       result = await fetchExternalService(`${targetUrl}/${encodeURIComponent(numCabina)}`);
@@ -1008,22 +1020,39 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv) =
   ).trim();
   const ultimos4 = docLimpio.slice(-4).padStart(4, '0');
   const cuentaDestino = String(ctaDest || idClienteExt || 'CUENTA-CRUCERO').trim();
-  const targetCabinCheckoutUrl = process.env.CABIN_CHECKOUT_URL || CABIN_CHECKOUT_URL;
-  const targetBankUrl = process.env.BANK_URL || BANK_URL;
+  const targetCabinCheckoutUrl = (process.env.CABIN_CHECKOUT_URL || CABIN_CHECKOUT_URL).trim();
+  const targetBankUrl = (process.env.BANK_URL || BANK_URL).trim();
 
   let cabinReport;
   let cabinOffline = false;
 
-    if (numCabina) {
+  if (numCabina) {
     const isEquipo10Checkout = /\/api\/v1\/cabinas\/?$/i.test(targetCabinCheckoutUrl);
     try {
       if (isEquipo10Checkout) {
         const cleanBase = targetCabinCheckoutUrl.replace(/\/+$/, '');
         const digits = String(numCabina).replace(/\D/g, '');
         const n = Number(digits);
-        const extId = n >= 1 && n <= 8 ? n : n >= 101 && n <= 108 ? n - 100 : 1;
+        const targetNumStr = n >= 1 && n <= 8 ? String(100 + n) : String(n || 101);
+
+        const listaResp = await fetchExternalService(cleanBase);
+        const listaCabinas = Array.isArray(listaResp)
+          ? listaResp
+          : Array.isArray(listaResp?.data)
+          ? listaResp.data
+          : Array.isArray(listaResp?.cabinas)
+          ? listaResp.cabinas
+          : [];
+        const cabEncontrada = listaCabinas.find(
+          (c) =>
+            String(c.numero || c.num_cabina || '').includes(targetNumStr) ||
+            String(c.nombre || '').includes(targetNumStr)
+        );
+        const extId =
+          cabEncontrada?.id || cabEncontrada?.id_cabina || (n >= 1 && n <= 8 ? n : n >= 101 && n <= 108 ? n - 100 : 1);
 
         const estadoCab = await fetchExternalService(`${cleanBase}/${extId}/estado`);
+
         const listaDanos = Array.isArray(estadoCab.danos) ? estadoCab.danos : [];
         await fetchExternalService(`${cleanBase}/${extId}/salida`, {
           method: 'POST',
@@ -1297,12 +1326,13 @@ export const checkIntegrationsStatus = async () => {
     }
   };
 
-  const bankUrl = process.env.BANK_URL || BANK_URL;
-  const luggageUrl = process.env.LUGGAGE_URL || LUGGAGE_URL;
-  const cabinUrl = process.env.CABIN_AVAILABILITY_URL || CABIN_AVAILABILITY_URL;
-  const reservationsUrl = process.env.RESERVATIONS_URL || RESERVATIONS_URL;
+  const bankUrl = (process.env.BANK_URL || BANK_URL).trim();
+  const luggageUrl = (process.env.LUGGAGE_URL || LUGGAGE_URL).trim();
+  const cabinUrl = (process.env.CABIN_AVAILABILITY_URL || CABIN_AVAILABILITY_URL).trim();
+  const reservationsUrl = (process.env.RESERVATIONS_URL || RESERVATIONS_URL).trim();
 
   const cabinHealthBase = cabinUrl.replace(/\/cabinas\/?$/i, '/salud');
+
 
   const [banco, equipaje, cabinas, reservaciones] = await Promise.all([
     pingTarget('Banco (E1)', bankUrl),
