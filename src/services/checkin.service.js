@@ -543,28 +543,48 @@ const CABIN_TIERS = {
   B: { nivel: 3, nombre: 'Balcón', precioUpgrade: 1500 },
   S: { nivel: 4, nombre: 'Suite', precioUpgrade: 2800 },
 };
+const EQUIPO10_CABIN_CATALOG = {
+  '101': { id: 1, numero: '101', cubierta: 1, letraCat: 'E', categoria: 'Estándar', nivel: 1, precioUpgrade: 0 },
+  '102': { id: 2, numero: '102', cubierta: 1, letraCat: 'E', categoria: 'Estándar', nivel: 1, precioUpgrade: 0 },
+  '103': { id: 3, numero: '103', cubierta: 1, letraCat: 'X', categoria: 'Exterior', nivel: 2, precioUpgrade: 800 },
+  '104': { id: 4, numero: '104', cubierta: 1, letraCat: 'X', categoria: 'Exterior', nivel: 2, precioUpgrade: 800 },
+  '105': { id: 5, numero: '105', cubierta: 2, letraCat: 'B', categoria: 'Balcón', nivel: 3, precioUpgrade: 1500 },
+  '106': { id: 6, numero: '106', cubierta: 2, letraCat: 'B', categoria: 'Balcón', nivel: 3, precioUpgrade: 1500 },
+  '107': { id: 7, numero: '107', cubierta: 3, letraCat: 'S', categoria: 'Suite', nivel: 4, precioUpgrade: 2800 },
+  '108': { id: 8, numero: '108', cubierta: 3, letraCat: 'S', categoria: 'Suite', nivel: 4, precioUpgrade: 2800 },
+};
+
+function normalizeCabinNumber(rawCabin) {
+  const clean = String(rawCabin || '').trim().toUpperCase();
+  if (/^10[1-8]$/.test(clean)) return clean;
+  const digits = clean.replace(/\D/g, '');
+  const n = Number(digits);
+  if (n >= 101 && n <= 108) return String(n);
+  if (n >= 1 && n <= 8) return String(100 + n);
+  return clean.slice(0, 40);
+}
 
 function parseCabinCode(rawCabin) {
-  const clean = String(rawCabin || '').trim().toUpperCase();
-  const match = clean.match(/^C(\d+)([EIXBS])(\d+)$/);
-  if (match) {
-    const tier = CABIN_TIERS[match[2]] || CABIN_TIERS.E;
+  const normalized = normalizeCabinNumber(rawCabin);
+  if (EQUIPO10_CABIN_CATALOG[normalized]) {
+    const item = EQUIPO10_CABIN_CATALOG[normalized];
     return {
-      codigo: clean,
-      cubierta: Number(match[1]),
-      letraCat: match[2],
-      numero: Number(match[3]),
-      categoriaNombre: `${tier.nombre} (Cubierta ${match[1]})`,
-      nivel: tier.nivel,
-      precioBase: tier.precioUpgrade,
+      codigo: item.numero,
+      cubierta: item.cubierta,
+      letraCat: item.letraCat,
+      numero: Number(item.numero),
+      categoriaNombre: item.categoria,
+      nivel: item.nivel,
+      precioBase: item.precioUpgrade,
     };
   }
+  const clean = String(rawCabin || '').trim().toUpperCase();
   const esSuite = /SUITE/i.test(clean);
   const esBalcon = /BALC/i.test(clean);
   const esExterior = /EXT/i.test(clean);
   const tier = esSuite ? CABIN_TIERS.S : esBalcon ? CABIN_TIERS.B : esExterior ? CABIN_TIERS.X : CABIN_TIERS.E;
   return {
-    codigo: clean.slice(0, 40),
+    codigo: normalized || clean.slice(0, 40),
     cubierta: null,
     letraCat: esSuite ? 'S' : esBalcon ? 'B' : esExterior ? 'X' : 'E',
     numero: null,
@@ -787,16 +807,73 @@ export const assignCabin = async (data) => {
     upgradeCharge,
   };
 };
-
 export const getCabins = async () => {
+  const targetUrl = (process.env.CABIN_AVAILABILITY_URL || CABIN_AVAILABILITY_URL).trim();
+  const isEquipo10Api = /\/api\/v1\/cabinas\/?$/i.test(targetUrl);
+
+  if (isEquipo10Api) {
+    try {
+      const cleanBase = targetUrl.replace(/\/+$/, '');
+      const listaResp = await fetchExternalService(cleanBase);
+      const listaCabinas = Array.isArray(listaResp)
+        ? listaResp
+        : Array.isArray(listaResp?.data)
+        ? listaResp.data
+        : Array.isArray(listaResp?.cabinas)
+        ? listaResp.cabinas
+        : [];
+
+      if (listaCabinas.length > 0) {
+        return listaCabinas.map((c) => {
+          const numStr = normalizeCabinNumber(c.numero || c.num_cabina || c.id);
+          const estRaw = String(c.estado || c.estatus || 'DISPONIBLE').toUpperCase();
+          const enMant = estRaw.includes('MANTEN') || Boolean(c.en_mantenimiento);
+          const ocupada = estRaw.includes('OCUPAD') || estRaw.includes('APARTAD');
+          const estadoNorm = enMant ? 'Mantenimiento' : ocupada ? 'Ocupada' : 'Disponible';
+          return {
+            id_cabina: c.id || c.id_cabina,
+            id_cabina_externo: String(c.id || c.id_cabina || numStr),
+            num_cabina: numStr,
+            categoria_tipo: c.tipo || c.categoria || EQUIPO10_CABIN_CATALOG[numStr]?.categoria || 'Estándar',
+            capacidad: Number(c.capacidad || 2),
+            estatus_operativo: estRaw,
+            en_mantenimiento: enMant,
+            enlazable_reserva: !enMant && !ocupada,
+            estado: estadoNorm,
+            precio_noche: Number(c.precio || c.tarifa || 0),
+            source: 'EQUIPO_10_LIVE',
+          };
+        });
+      }
+    } catch (err) {
+      console.warn(`[FALLBACK GET CABINS] No se pudo consultar listado vivo de Equipo 10 (${err.message}).`);
+    }
+  }
+
   const result = await pool.query(
     `SELECT id_cabina, id_cabina_externo, num_cabina, categoria_tipo, capacidad,
             estatus_operativo, en_mantenimiento, enlazable_reserva, estado, fecha_actualizacion
      FROM Cabina
+     WHERE num_cabina ~ '^10[1-8]$'
      ORDER BY num_cabina ASC`
   );
-  return result.rows;
+
+  if (result.rows.length > 0) return result.rows;
+
+  return Object.values(EQUIPO10_CABIN_CATALOG).map((c) => ({
+    id_cabina: c.id,
+    id_cabina_externo: String(c.id),
+    num_cabina: c.numero,
+    categoria_tipo: c.categoria,
+    capacidad: 2,
+    estatus_operativo: 'DISPONIBLE',
+    en_mantenimiento: false,
+    enlazable_reserva: true,
+    estado: 'Disponible',
+    source: 'CATALOGO_BASE',
+  }));
 };
+
 
 // 6. GENERAR QR (SU02) Y NOTIFICAR INTERFAZ 10 DATOS_PASAJERO A E9 (EQUIPAJE / EMBARQUE)
 export const generateQR = async (checkInId) => {
@@ -982,8 +1059,178 @@ export const registerLuggage = async (data) => {
   };
 };
 
-// 8. CHECK-OUT (ST08 - ST12) CON TOLERANCIA A FALLOS EN CABINAS Y BANCO
-export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv) => {
+// 7.B RECEPTOR INBOUND DE CONSUMOS Y DAÑOS DESDE CABINAS (E10 -> E11)
+export const receiveCabinCheckoutReport = async (rawBody) => {
+  const numCabina = normalizeCabinNumber(
+    rawBody.num_cabina || rawBody.numeroCabina || rawBody.cabina || rawBody.id_cabina || ''
+  );
+  const noReservacion = String(rawBody.noReservacion || rawBody.num_reservacion || '').trim().toUpperCase();
+  const checkInIdParam = Number(rawBody.checkInId || rawBody.id_registro || 0);
+  const encargado = String(rawBody.encargado || 'Equipo 10 · Cabinas').slice(0, 100);
+
+  const consumos = Array.isArray(rawBody.consumos) ? rawBody.consumos : [];
+  const danos = Array.isArray(rawBody.danos) ? rawBody.danos : [];
+
+  const itemsDetalle = [
+    ...consumos.map((c) => ({
+      tipo: 'Consumo',
+      concepto: String(c.concepto || c.descripcion || c.nombre || 'Consumo en cabina'),
+      monto: Number(c.monto || c.costo || c.precio || 0),
+    })),
+    ...danos.map((d) => ({
+      tipo: 'Daño',
+      concepto: String(d.concepto || d.descripcion || d.nombre || 'Daño en cabina'),
+      monto: Number(d.monto || d.costo || d.precio || 0),
+    })),
+  ];
+
+  const totalExtra = itemsDetalle.reduce((acc, it) => acc + (Number.isFinite(it.monto) ? it.monto : 0), 0);
+
+  const regRes = await pool.query(
+    `SELECT rc.id_registro, COALESCE(rc.id_cabina, r.id_cabina) AS id_cabina, c.num_cabina,
+            r.num_reservacion, p.nombre_completo
+     FROM Registro_checkin rc
+     JOIN Reservacion r ON rc.id_reservacion = r.id_reservacion
+     JOIN Pasajero p ON r.id_pasajero = p.id_pasajero
+     LEFT JOIN Cabina c ON COALESCE(rc.id_cabina, r.id_cabina) = c.id_cabina
+     WHERE ($1 > 0 AND rc.id_registro = $1)
+        OR ($2 <> '' AND (r.num_reservacion = $2 OR r.codigo_grupo = $2))
+        OR ($3 <> '' AND c.num_cabina = $3 AND rc.estado = 'En proceso')
+     ORDER BY rc.id_registro DESC
+     LIMIT 1`,
+    [checkInIdParam, noReservacion, numCabina]
+  );
+
+  if (regRes.rows.length === 0) {
+    const e = new Error('No se encontró un Check-in activo para la cabina o reservación indicada');
+    e.statusCode = 404;
+    throw e;
+  }
+
+  const reg = regRes.rows[0];
+  const resumenTexto =
+    itemsDetalle.length > 0
+      ? itemsDetalle.map((i) => `[${i.tipo}] ${i.concepto}: $${i.monto.toFixed(2)}`).join(' | ')
+      : String(rawBody.observaciones || rawBody.descripcion || 'Sin consumos ni daños');
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const repRes = await client.query(
+      `INSERT INTO reporte_estado (id_registro, id_cabina, encargado, existen_danos, descripcion, payload_externo)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id_report_estado`,
+      [
+        reg.id_registro,
+        reg.id_cabina || null,
+        encargado,
+        itemsDetalle.length > 0 && totalExtra > 0,
+        resumenTexto.slice(0, 250),
+        JSON.stringify({ ...rawBody, itemsDetalle, totalExtra }),
+      ]
+    );
+    const idReportEstado = repRes.rows[0].id_report_estado;
+
+    const ctaRes = await client.query('SELECT id_cuenta FROM cuenta WHERE id_registro = $1 LIMIT 1', [reg.id_registro]);
+    const idCuenta =
+      ctaRes.rows[0]?.id_cuenta ||
+      (await client.query("INSERT INTO cuenta (id_registro, estado) VALUES ($1, 'Abierta') RETURNING id_cuenta", [reg.id_registro]))
+        .rows[0].id_cuenta;
+
+    for (const item of itemsDetalle) {
+      if (item.monto > 0) {
+        await client.query(
+          `INSERT INTO cargo (id_cuenta, id_report_estado, descripcion, monto)
+           VALUES ($1, $2, $3, $4)`,
+          [idCuenta, idReportEstado, `[${item.tipo}] ${item.concepto}`.slice(0, 250), item.monto]
+        );
+      }
+    }
+
+    await client.query('COMMIT');
+    return {
+      id_report_estado: idReportEstado,
+      checkInId: reg.id_registro,
+      num_reservacion: reg.num_reservacion,
+      pasajero: reg.nombre_completo,
+      num_cabina: reg.num_cabina || numCabina,
+      itemsDetalle,
+      totalExtra,
+      message: 'Detalle de consumos y daños registrado en cuenta para liquidación de Check-out.',
+    };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
+// 7.C DETALLE DE CUENTA, CONSUMOS, DAÑOS Y COMPROBANTES DE UN CHECK-IN
+export const getCheckInAccountDetail = async (checkInId) => {
+  const idRegistro = Number(checkInId) || 0;
+  const regRes = await pool.query(
+    `SELECT rc.id_registro, rc.estado AS estado_checkin, r.num_reservacion, r.paquete, r.ultimos4_tarj,
+            p.nombre_completo, p.id_cliente_externo, c.num_cabina, c.categoria_tipo,
+            cta.id_cuenta, cta.estado AS estado_cuenta, cta.fecha_cierre
+     FROM Registro_checkin rc
+     JOIN Reservacion r ON rc.id_reservacion = r.id_reservacion
+     JOIN Pasajero p ON r.id_pasajero = p.id_pasajero
+     LEFT JOIN Cabina c ON COALESCE(rc.id_cabina, r.id_cabina) = c.id_cabina
+     LEFT JOIN cuenta cta ON cta.id_registro = rc.id_registro
+     WHERE rc.id_registro = $1`,
+    [idRegistro]
+  );
+
+  if (regRes.rows.length === 0) {
+    const e = new Error('Check-in not found');
+    e.statusCode = 404;
+    throw e;
+  }
+
+  const info = regRes.rows[0];
+  const cargosRes = info.id_cuenta
+    ? await pool.query(
+        `SELECT cg.id_cargo, cg.id_report_estado, cg.descripcion, cg.monto,
+                cb.id_cobro, cb.forma_pago, cb.ultimos4,
+                dp.estado AS estado_deposito, dp.folio_confirmacion, dp.edo_trans, dp.cta_dest, dp.fecha_respuesta
+         FROM cargo cg
+         LEFT JOIN cobro cb ON cb.id_cargo = cg.id_cargo
+         LEFT JOIN deposito dp ON dp.id_cobro = cb.id_cobro
+         WHERE cg.id_cuenta = $1
+         ORDER BY cg.id_cargo ASC`,
+        [info.id_cuenta]
+      )
+    : { rows: [] };
+
+  const reportesRes = await pool.query(
+    `SELECT id_report_estado, encargado, existen_danos, descripcion, payload_externo
+     FROM reporte_estado
+     WHERE id_registro = $1
+     ORDER BY id_report_estado DESC`,
+    [idRegistro]
+  );
+
+  const cargosPendientes = cargosRes.rows.filter((c) => !c.id_cobro);
+  const cargosPagados = cargosRes.rows.filter((c) => Boolean(c.id_cobro));
+  const totalPendiente = cargosPendientes.reduce((acc, c) => acc + Number(c.monto || 0), 0);
+  const totalPagado = cargosPagados.reduce((acc, c) => acc + Number(c.monto || 0), 0);
+
+  return {
+    ...info,
+    cargos: cargosRes.rows,
+    cargosPendientes,
+    cargosPagados,
+    reportes: reportesRes.rows,
+    totalPendiente,
+    totalPagado,
+  };
+};
+
+// 8. CHECK-OUT (ST08 - ST12) CON DESGLOSE DE CONSUMOS/DAÑOS Y COMPROBANTE DE COBRO A BANCO
+export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, extraCharges = []) => {
+
   const idRegistro = Number(checkInId);
 
   const result = await pool.query(
@@ -1092,14 +1339,49 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv) =
       reason: 'Check-out sin cabina vinculada',
     };
   }
+  const manualList = Array.isArray(extraCharges) ? extraCharges : [];
+  const manualTotal = manualList.reduce((acc, it) => acc + Number(it?.monto || 0), 0);
 
-  const hasCharges = Boolean(cabinReport.hasCharges && cabinReport.amount > 0);
+  const preCargosRes = await pool.query(
+    `SELECT cg.id_cargo, cg.descripcion, cg.monto
+     FROM cargo cg
+     JOIN cuenta cta ON cg.id_cuenta = cta.id_cuenta
+     LEFT JOIN cobro cb ON cb.id_cargo = cg.id_cargo
+     WHERE cta.id_registro = $1 AND cb.id_cobro IS NULL`,
+    [idRegistro]
+  );
+  const cargosInboundCabinas = preCargosRes.rows;
+  const totalInboundCabinas = cargosInboundCabinas.reduce((acc, c) => acc + Number(c.monto || 0), 0);
+
+  const montoRemoto = Boolean(cabinReport.hasCharges && cabinReport.amount > 0) ? Number(cabinReport.amount) : 0;
+  const totalACobrar = montoRemoto + totalInboundCabinas + manualTotal;
+  const hasCharges = totalACobrar > 0;
+
+  const desgloseCobro = [
+    ...cargosInboundCabinas.map((c) => ({ concepto: c.descripcion, monto: Number(c.monto) })),
+    ...(montoRemoto > 0 ? [{ concepto: cabinReport.reason || 'Cargo reportado por Cabinas', monto: montoRemoto }] : []),
+    ...manualList
+      .filter((m) => Number(m?.monto || 0) > 0)
+      .map((m) => ({ concepto: `[${m.tipo || 'Cargo'}] ${m.concepto || 'Cargo adicional'}`, monto: Number(m.monto) })),
+  ];
+
   const client = await pool.connect();
 
   let chargeMessage = cabinOffline
     ? 'Check-out completado (inspección de Cabinas pendiente de sincronización).'
     : 'Check-out successful. No extra charges.';
   let pendingCharge = false;
+  let receipt = {
+    folio: 'SIN-CARGOS',
+    fecha: new Date().toISOString(),
+    pasajero: nombrePasajero || 'Pasajero',
+    cabina: numCabina || 'N/A',
+    tarjetaTerminacion: ultimos4,
+    cuentaDestino,
+    estadoBanco: 'SIN_CARGOS',
+    desglose: desgloseCobro,
+    totalCobrado: 0,
+  };
 
   try {
     await client.query('BEGIN');
@@ -1113,8 +1395,12 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv) =
         idCabina || null,
         (cabinReport.encargado || 'Inspección Cabinas').slice(0, 100),
         hasCharges,
-        (cabinReport.reason || cabinReport.descripcion || 'Sin novedades').slice(0, 250),
-        JSON.stringify(cabinReport),
+        (
+          desgloseCobro.length > 0
+            ? desgloseCobro.map((d) => `${d.concepto} ($${d.monto})`).join(' | ')
+            : cabinReport.reason || cabinReport.descripcion || 'Sin novedades'
+        ).slice(0, 250),
+        JSON.stringify({ ...cabinReport, desgloseCobro, totalACobrar }),
       ]
     );
     const idReportEstado = repRes.rows[0].id_report_estado;
@@ -1126,6 +1412,7 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv) =
         .rows[0].id_cuenta;
 
     if (hasCharges) {
+
       let bankResult;
       let bankOffline = false;
 
@@ -1137,7 +1424,7 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv) =
             nomCompleto: nombrePasajero || 'Pasajero Check-out',
             CVV: String(cvv || '123'),
             ctaDest: cuentaDestino,
-            Monto: Number(cabinReport.amount),
+            Monto: Number(totalACobrar),
           }),
         });
 
@@ -1152,8 +1439,9 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv) =
           throw bankErr;
         }
         console.warn(
-          `[FALLBACK CHECKOUT BANCO] Banco caído (${bankErr.message}). Dejando cobro de $${cabinReport.amount} PENDIENTE.`
+          `[FALLBACK CHECKOUT BANCO] Banco caído (${bankErr.message}). Dejando cobro de $${totalACobrar} PENDIENTE.`
         );
+
         bankOffline = true;
         pendingCharge = true;
         bankResult = { fallback: true, status: 'PENDIENTE_BANCO', edoTr: 'PENDIENTE', reason: bankErr.message };
@@ -1170,18 +1458,35 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv) =
       const fechaBanco = Number.isNaN(parsedFecha.getTime()) ? new Date() : parsedFecha;
 
 
-      const cargoRes = await client.query(
-        `INSERT INTO cargo (id_cuenta, id_report_estado, descripcion, monto)
-         VALUES ($1, $2, $3, $4)
-         RETURNING id_cargo`,
-        [idCuenta, idReportEstado, (cabinReport.reason || 'Cargo Check-out').slice(0, 250), cabinReport.amount]
-      );
+            let idCargoPrincipal = cargosInboundCabinas[0]?.id_cargo || null;
+
+      if (montoRemoto > 0) {
+        const cRem = await client.query(
+          `INSERT INTO cargo (id_cuenta, id_report_estado, descripcion, monto)
+           VALUES ($1, $2, $3, $4)
+           RETURNING id_cargo`,
+          [idCuenta, idReportEstado, (cabinReport.reason || 'Cargo Check-out').slice(0, 250), montoRemoto]
+        );
+        if (!idCargoPrincipal) idCargoPrincipal = cRem.rows[0].id_cargo;
+      }
+
+      for (const m of manualList) {
+        if (Number(m?.monto || 0) > 0) {
+          const cMan = await client.query(
+            `INSERT INTO cargo (id_cuenta, id_report_estado, descripcion, monto)
+             VALUES ($1, $2, $3, $4)
+             RETURNING id_cargo`,
+            [idCuenta, idReportEstado, `[${m.tipo || 'Cargo'}] ${m.concepto || 'Cargo adicional'}`.slice(0, 250), Number(m.monto)]
+          );
+          if (!idCargoPrincipal) idCargoPrincipal = cMan.rows[0].id_cargo;
+        }
+      }
 
       const cobroRes = await client.query(
         `INSERT INTO cobro (id_cargo, forma_pago, ultimos4, monto)
          VALUES ($1, 'Tarjeta', $2, $3)
          RETURNING id_cobro`,
-        [cargoRes.rows[0].id_cargo, ultimos4, cabinReport.amount]
+        [idCargoPrincipal, ultimos4, totalACobrar]
       );
 
       await client.query(
@@ -1189,7 +1494,7 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv) =
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [
           cobroRes.rows[0].id_cobro,
-          cabinReport.amount,
+          totalACobrar,
           estadoDeposito,
           edoTrans,
           cuentaDestino,
@@ -1201,12 +1506,25 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv) =
 
       await client.query(
         `INSERT INTO comprobante (id_cuenta, monto_cobrado, folio_deposito) VALUES ($1, $2, $3)`,
-        [idCuenta, bankOffline ? 0 : cabinReport.amount, folio]
+        [idCuenta, bankOffline ? 0 : totalACobrar, folio]
       );
 
+      receipt = {
+        folio,
+        fecha: fechaBanco.toISOString(),
+        pasajero: nombrePasajero || 'Pasajero',
+        cabina: numCabina || 'N/A',
+        tarjetaTerminacion: ultimos4,
+        cuentaDestino,
+        estadoBanco: edoTrans,
+        desglose: desgloseCobro,
+        totalCobrado: totalACobrar,
+      };
+
+      const resumenConceptos = desgloseCobro.map((d) => d.concepto).join(', ') || cabinReport.reason;
       chargeMessage = bankOffline
-        ? `Check-out registrado con COBRO PENDIENTE de $${cabinReport.amount} (Banco no disponible: ${cabinReport.reason}).`
-        : `Check-out successful. Extra charge of $${cabinReport.amount} processed for: ${cabinReport.reason}`;
+        ? `Check-out registrado con COBRO PENDIENTE de $${totalACobrar} (Banco no disponible: ${resumenConceptos}).`
+        : `Check-out successful. Extra charge of $${totalACobrar} processed for: ${resumenConceptos}`;
     }
 
     const estadoCuentaFinal = pendingCharge ? 'Pendiente' : 'Cerrada';
@@ -1221,7 +1539,8 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv) =
 
     await client.query(`UPDATE Registro_checkin SET estado = 'Completado' WHERE id_registro = $1`, [idRegistro]);
     await client.query('COMMIT');
-    return { message: chargeMessage, pendingCharge, fallbackMode: cabinOffline || pendingCharge };
+    return { message: chargeMessage, pendingCharge, fallbackMode: cabinOffline || pendingCharge, receipt };
+
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;

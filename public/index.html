@@ -618,22 +618,22 @@ async function renderWizard() {
   } else if (W.step === 2) {
     body.innerHTML = `
       <div class="card">
-        <h3>Paso 2: Consultar y Asignar Cabina Normalizada (ST06)</h3>
-        <p class="mut mt">Formato estándar: <b>Cubierta + Categoría + Número</b> (ej. <code>C2S3</code> = Cubierta 2 Suite 3). Paquete contratado: <b>${W.paquete}</b>.</p>
+        <div class="row sp">
+          <div>
+            <h3>Paso 2: Consultar y Asignar Cabina (ST06)</h3>
+            <p class="mut mt">Catálogo sincronizado con <b>Cabinas (Equipo 10)</b>: números <code>101</code> a <code>108</code>. Paquete contratado: <b>${W.paquete}</b>.</p>
+          </div>
+          <button class="btn ghost sm" type="button" onclick="cargarCabinasEnVivoWizard()">Actualizar Disponibilidad</button>
+        </div>
+
+        <div id="live-cabins-grid" class="grid mt">
+          <p class="mut">Consultando disponibilidad en vivo con Equipo 10...</p>
+        </div>
+
         <div class="grid mt">
           <div>
-            <label for="cabin-preset">Selección Rápida por Categoría</label>
-            <select id="cabin-preset" onchange="if(this.value) $('#cabin-id-input').value = this.value">
-              <option value="">-- Elegir cabina ejemplo --</option>
-              <option value="C1E04">C1E04 · Cubierta 1 · Estándar (Incluida)</option>
-              <option value="C2X08">C2X08 · Cubierta 2 · Exterior (+Upgrade)</option>
-              <option value="C3B12">C3B12 · Cubierta 3 · Balcón (+Upgrade)</option>
-              <option value="C2S3">C2S3 · Cubierta 2 · Suite 3 (+Upgrade)</option>
-            </select>
-          </div>
-          <div>
-            <label for="cabin-id-input">Código de Cabina</label>
-            <input id="cabin-id-input" type="text" value="${W.cabinInputId || ''}" placeholder="Ej. C2S3">
+            <label for="cabin-id-input">Número de Cabina Seleccionada (101 - 108)</label>
+            <input id="cabin-id-input" type="text" value="${W.cabinInputId || ''}" placeholder="Ej. 104">
           </div>
         </div>
         <div id="tarjeta-msg" class="note ok" style="display:${W.cab ? 'block' : 'none'};">
@@ -648,7 +648,9 @@ async function renderWizard() {
         </div>
       </div>
     `;
+    cargarCabinasEnVivoWizard();
   } else if (W.step === 3) {
+
     body.innerHTML = `
       <div class="card">
         <div class="row sp">
@@ -739,7 +741,43 @@ async function renderWizard() {
   }
 }
 
+async function cargarCabinasEnVivoWizard() {
+  const grid = document.getElementById('live-cabins-grid');
+  if (!grid) return;
+  try {
+    const res = await fetch('/api/check-in/cabins');
+    const json = await res.json();
+    const lista = json.success && Array.isArray(json.data) ? json.data : [];
+    if (lista.length === 0) {
+      grid.innerHTML = `<p class="mut">Sin cabinas disponibles en catálogo.</p>`;
+      return;
+    }
+    CABS = lista.map(c => ({ id: c.id_cabina, num: c.num_cabina, estado: c.estado }));
+    grid.innerHTML = lista.map(c => {
+      const est = String(c.estado || 'Disponible');
+      const isMaint = est === 'Mantenimiento' || c.en_mantenimiento;
+      const isOcc = est === 'Ocupada';
+      const tagCls = isMaint ? 'err' : (isOcc ? '' : 'ok');
+      const num = String(c.num_cabina || '').trim();
+      const selected = String($('#cabin-id-input')?.value || W?.cabinInputId || '').trim() === num;
+      return `
+        <button type="button" class="opt" aria-pressed="${selected}" ${isMaint ? 'disabled' : ''}
+          onclick="document.getElementById('cabin-id-input').value='${num}'; document.querySelectorAll('#live-cabins-grid .opt').forEach(b=>b.setAttribute('aria-pressed','false')); this.setAttribute('aria-pressed','true');">
+          <div>
+            <b>Cabina ${num}</b><br>
+            <small class="mut">${c.categoria_tipo || 'Estándar'} · ${c.capacidad || 2} pax</small>
+          </div>
+          <span class="tag ${tagCls}">${est}</span>
+        </button>
+      `;
+    }).join('');
+  } catch {
+    grid.innerHTML = `<p class="mut">No se pudo obtener estado en vivo; ingresa el número manualmente (101-108).</p>`;
+  }
+}
+
 async function asignarCabinaReal() {
+
   const cabinId = document.getElementById('cabin-id-input').value.trim().toUpperCase();
   if (!cabinId) return toast("Ingresa un código de cabina", "warn");
   W.cabinInputId = cabinId;
@@ -959,12 +997,12 @@ function resolverExcepcion(index, autorizar) {
 function renderCheckout() {
     $("#view").innerHTML = `
     <div class="card">
-      <h3>Procesar Check-out (ST08 - ST12)</h3>
-      <p class="mut mt">Consulta el reporte de daños con el microservicio de Cabinas y procesa cobros extra con Banco si existen.</p>
+      <h3>Procesar Check-out y Liquidación de Cabina (ST08 - ST12)</h3>
+      <p class="mut mt">Visualiza los consumos y daños reportados por <b>Cabinas (Equipo 10)</b> y cobra el saldo al <b>Banco (Equipo 1)</b> con formato oficial.</p>
       <div class="grid mt">
         <div>
           <label for="co-checkin-id">Check-In ID (SERIAL numérico)</label>
-          <input id="co-checkin-id" type="number" min="1" placeholder="Ej. 1">
+          <input id="co-checkin-id" type="number" min="1" placeholder="Ej. 1" onchange="consultarDetalleCuentaCheckout()">
         </div>
         <div>
           <label for="co-doc">Tarjeta del Pasajero (opcional si ya viene en Reserva)</label>
@@ -972,14 +1010,54 @@ function renderCheckout() {
         </div>
         <div>
           <label for="co-ctadest">ID Cliente / Cuenta Destino Banco (opcional)</label>
-          <input id="co-ctadest" type="text" placeholder="Ej. CLI-9001 o vacío para auto">
+          <input id="co-ctadest" type="text" placeholder="Ej. CTA-0011 o vacío para auto">
         </div>
       </div>
       <div class="row mt">
-        <button class="btn" onclick="ejecutarCheckoutReal()">Ejecutar Check-out y Liquidar Cuenta</button>
+        <button class="btn ghost" type="button" onclick="consultarDetalleCuentaCheckout()">Consultar Consumos / Daños (Cabinas E10)</button>
+        <button class="btn" type="button" onclick="ejecutarCheckoutReal()">Ejecutar Check-out y Cobrar Saldo</button>
       </div>
-      <div id="checkout-result"></div>
+
+      <!-- Tarjeta de Detalle de Consumos y Daños reportados por Cabinas (E10) -->
+      <div id="checkout-account-card" class="card mt" style="display:none; background:var(--bg); border-left:4px solid var(--brass);">
+        <div class="row sp">
+          <div>
+            <h4 style="font-size:16px;">Detalle de Consumos y Daños en Cabina</h4>
+            <p id="co-acc-meta" class="mut">Sin consultar</p>
+          </div>
+          <span id="co-acc-badge" class="tag">Pendiente</span>
+        </div>
+        <div id="co-acc-items" class="mt"></div>
+        <div class="row sp mt" style="border-top:1px solid var(--line); padding-top:10px;">
+          <b>Total Extra a Cobrar a Tarjeta:</b>
+          <b id="co-acc-total" style="font-size:18px; color:var(--sea);">$0.00 MXN</b>
+        </div>
+      </div>
+
+      <div id="checkout-result" class="mt"></div>
+
+      <!-- Formato Oficial de Comprobante de Cobro (Receipt) -->
+      <div id="checkout-receipt-card" class="ticket-container mt" style="display:none; max-width:620px; border-style:solid; border-color:var(--ok);">
+        <div class="ticket-header">
+          <h2>Crucero Mouse · Comprobante de Check-out</h2>
+          <p id="rec-folio">Folio Banco: --</p>
+        </div>
+        <div class="ticket-grid" id="rec-grid"></div>
+        <div class="ticket-item" style="margin-bottom:14px;">
+          <label>Desglose de Conceptos Liquidados (Consumos / Daños)</label>
+          <div id="rec-desglose" style="font-size:13px; font-family:inherit; font-weight:400; margin-top:6px;"></div>
+        </div>
+        <div class="row sp" style="border-top:2px dashed var(--line); padding-top:14px; margin-bottom:14px;">
+          <b>TOTAL COBRADO A TARJETA:</b>
+          <b id="rec-total" style="font-size:20px; color:var(--ok);">$0.00 MXN</b>
+        </div>
+        <div class="row sp">
+          <span class="mut" id="rec-fecha">Fecha: --</span>
+          <button class="btn sm" type="button" onclick="imprimirComprobanteCheckout()">Imprimir Formato de Cobro</button>
+        </div>
+      </div>
     </div>
+
 
     <div class="card mt">
       <h3>Cobro Directo a Banco (Interfaz 1 · DATOS_TRANS)</h3>
@@ -1078,20 +1156,114 @@ async function cargarHistorialCheckouts() {
   }
 }
 
+let ULTIMO_COMPROBANTE_CO = null;
+
+async function consultarDetalleCuentaCheckout() {
+  const checkInId = Number($("#co-checkin-id")?.value.trim());
+  if (!checkInId) return toast("Ingresa el Check-In ID numérico", "warn");
+
+  const card = $("#checkout-account-card");
+  const itemsDiv = $("#co-acc-items");
+  const metaEl = $("#co-acc-meta");
+  const badgeEl = $("#co-acc-badge");
+  const totalEl = $("#co-acc-total");
+
+  logTrace("CAB-CHK", `GET /api/check-in/${checkInId}/account`, "INFO");
+  try {
+    const res = await fetch(`/api/check-in/${checkInId}/account`);
+    const json = await res.json();
+    if (!json.success) {
+      toast(json.error?.message || "No se encontró el Check-In ID", "err");
+      return;
+    }
+    const d = json.data;
+    card.style.display = 'block';
+    metaEl.textContent = `Pasajero: ${d.nombre_completo} · Reserva: ${d.num_reservacion} · Cabina: ${d.num_cabina || 'N/A'}`;
+    badgeEl.textContent = d.estado_cuenta || 'Abierta';
+    badgeEl.className = `tag ${d.totalPendiente > 0 ? 'err' : 'ok'}`;
+
+    const pendientes = Array.isArray(d.cargosPendientes) ? d.cargosPendientes : [];
+    const pagados = Array.isArray(d.cargosPagados) ? d.cargosPagados : [];
+
+    if (pendientes.length === 0 && pagados.length === 0) {
+      itemsDiv.innerHTML = `<p class="mut">Sin consumos ni daños registrados en esta cabina.</p>`;
+    } else {
+      itemsDiv.innerHTML = `
+        <table>
+          <thead><tr><th>Concepto (Consumo / Daño)</th><th>Estado</th><th style="text-align:right;">Monto</th></tr></thead>
+          <tbody>
+            ${pendientes.map(c => `<tr><td>${c.descripcion}</td><td><span class="tag err">Por cobrar</span></td><td style="text-align:right;"><b>$${Number(c.monto).toFixed(2)}</b></td></tr>`).join('')}
+            ${pagados.map(c => `<tr><td>${c.descripcion}</td><td><span class="tag ok">Cobrado (${c.folio_confirmacion || 'OK'})</span></td><td style="text-align:right;">$${Number(c.monto).toFixed(2)}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+    totalEl.textContent = `$${Number(d.totalPendiente || 0).toFixed(2)} MXN`;
+    logTrace("CAB-CHK", `200 OK · ${pendientes.length} cargo(s) pendiente(s) por $${Number(d.totalPendiente || 0).toFixed(2)}`, "OK");
+  } catch {
+    toast("Error al consultar detalle de cuenta", "err");
+  }
+}
+
+function imprimirComprobanteCheckout() {
+  if (!ULTIMO_COMPROBANTE_CO) return;
+  const r = ULTIMO_COMPROBANTE_CO;
+  const rowsHtml = (r.desglose && r.desglose.length > 0)
+    ? r.desglose.map(d => `<tr><td>${d.concepto}</td><td style="text-align:right;">$${Number(d.monto).toFixed(2)} MXN</td></tr>`).join('')
+    : `<tr><td colspan="2">Check-out liquidado sin cargos adicionales de cabina</td></tr>`;
+
+  const w = window.open('', '_blank');
+  w.document.write(`
+    <html><head><title>Comprobante Check-out - ${r.folio}</title>
+    <style>
+      body { font-family: 'Helvetica Neue', Arial, sans-serif; padding: 36px; color: #111; }
+      .box { border: 2px solid #0f3f3a; border-radius: 10px; padding: 24px; max-width: 680px; margin: 0 auto; }
+      h2 { color: #0f3f3a; margin: 0 0 4px; text-align: center; }
+      .sub { text-align: center; color: #555; font-size: 13px; margin-bottom: 20px; border-bottom: 2px solid #b08a42; padding-bottom: 12px; }
+      table { width: 100%; border-collapse: collapse; margin: 14px 0; }
+      th, td { border: 1px solid #ccc; padding: 9px 12px; font-size: 13px; text-align: left; }
+      th { background: #f3ead6; }
+      .tot { font-size: 16px; font-weight: bold; text-align: right; margin-top: 14px; color: #0f3f3a; }
+    </style></head><body>
+    <div class="box">
+      <h2>Crucero Mouse Resort &amp; Casino</h2>
+      <div class="sub"><strong>Formato Oficial de Liquidación y Check-out</strong><br>Folio Transacción Banco: <b>${r.folio}</b></div>
+      <table>
+        <tr><th>Pasajero Titular</th><td>${r.pasajero}</td></tr>
+        <tr><th>Cabina Asignada</th><td>${r.cabina}</td></tr>
+        <tr><th>Tarjeta Cargada</th><td>•••• •••• •••• ${r.tarjetaTerminacion}</td></tr>
+        <tr><th>Cuenta Destino</th><td>${r.cuentaDestino}</td></tr>
+        <tr><th>Estatus Banco (EDO_TRANS)</th><td>${r.estadoBanco}</td></tr>
+        <tr><th>Fecha y Hora</th><td>${new Date(r.fecha).toLocaleString()}</td></tr>
+      </table>
+      <h4>Detalle de Consumos y Daños Cobrados</h4>
+      <table>
+        <thead><tr><th>Concepto</th><th style="text-align:right;">Importe</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <div class="tot">TOTAL COBRADO: $${Number(r.totalCobrado || 0).toFixed(2)} MXN</div>
+    </div>
+    <script>window.print();<\/script>
+    </body></html>
+  `);
+  w.document.close();
+}
+
 async function ejecutarCheckoutReal() {
   const checkInId = Number($("#co-checkin-id").value.trim());
   const documentNumber = $("#co-doc").value.trim() || undefined;
   const ctaDest = $("#co-ctadest").value.trim() || undefined;
   const resDiv = $("#checkout-result");
+  const recCard = $("#checkout-receipt-card");
   if (!checkInId) {
     return toast("Ingresa el Check-In ID numérico", "warn");
   }
 
-
   logTrace("ST08-ST12", `POST /api/check-in/checkout (${checkInId})`, "INFO");
   resDiv.innerHTML = `<div class="note">Consultando Cabinas y procesando liquidación con Banco...</div>`;
+  if (recCard) recCard.style.display = 'none';
 
-    try {
+  try {
     const res = await fetch('/api/check-in/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1100,13 +1272,33 @@ async function ejecutarCheckoutReal() {
     const data = await res.json();
     if (data.success) {
       logTrace("ST08-ST12", `200 OK · ${data.data.message}`, data.data.fallbackMode ? "WARN" : "OK");
-      resDiv.innerHTML = `<p style="margin-top:10px;"><strong>${data.data.message}</strong></p>`;
+      resDiv.innerHTML = `<div class="note ok"><strong>${data.data.message}</strong></div>`;
+
+      if (data.data.receipt && recCard) {
+        const r = data.data.receipt;
+        ULTIMO_COMPROBANTE_CO = r;
+        recCard.style.display = 'block';
+        $("#rec-folio").textContent = `Folio Banco: ${r.folio} · Estatus: ${r.estadoBanco}`;
+        $("#rec-grid").innerHTML = `
+          <div class="ticket-item"><label>Pasajero</label><div>${r.pasajero}</div></div>
+          <div class="ticket-item"><label>Cabina</label><div>${r.cabina}</div></div>
+          <div class="ticket-item"><label>Tarjeta</label><div>•••• ${r.tarjetaTerminacion}</div></div>
+          <div class="ticket-item"><label>Cuenta Destino</label><div>${r.cuentaDestino}</div></div>
+        `;
+        const items = Array.isArray(r.desglose) ? r.desglose : [];
+        $("#rec-desglose").innerHTML = items.length > 0
+          ? items.map(d => `<div class="row sp" style="padding:4px 0; border-bottom:1px solid var(--line);"><span>${d.concepto}</span><b>$${Number(d.monto).toFixed(2)}</b></div>`).join('')
+          : `<div class="mut">Sin consumos ni daños adicionales registrados.</div>`;
+        $("#rec-total").textContent = `$${Number(r.totalCobrado || 0).toFixed(2)} MXN`;
+        $("#rec-fecha").textContent = `Emitido: ${new Date(r.fecha).toLocaleString()}`;
+      }
+
       toast("Check-out completado", "ok");
+      consultarDetalleCuentaCheckout();
       cargarHistorialCheckouts();
     } else {
-
       logTrace("ST08-ST12", `Error: ${data.error?.message || 'Fallo'}`, "ERROR");
-      resDiv.innerHTML = `<p style="color:#b91c1c;margin-top:10px;">❌ ${data.error?.message || 'Error en Check-out'}</p>`;
+      resDiv.innerHTML = `<div class="note err">❌ ${data.error?.message || 'Error en Check-out'}</div>`;
     }
   } catch {
     logTrace("ST08-ST12", "Error de red en Check-out", "ERROR");

@@ -9,11 +9,14 @@ import {
   luggage,
   checkout,
   embUpdate,
+  cabinCheckoutReport,
+  accountDetail,
   listCabins,
   integrationsStatus,
   qr,
   boardingPass
 } from '../controllers/checkin.controller.js';
+
 
 
 
@@ -50,12 +53,15 @@ router.post('/pay', pay);
 router.post('/cabin', cabin);
 router.post('/luggage', luggage);
 router.post('/emb-update', embUpdate);
+router.post('/cabin-checkout-report', cabinCheckoutReport);
 router.post('/checkout', checkout);
 router.get('/cabins', listCabins);
 router.get('/integrations-status', integrationsStatus);
+router.get('/:id/account', accountDetail);
 
 router.get('/boarding-pass/:id', boardingPass);
 
 router.get('/:id/qr', qr);
+
 
 export default router;

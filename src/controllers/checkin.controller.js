@@ -105,14 +105,15 @@ export const luggage = async (req, res, next) => {
 
 export const checkout = async (req, res, next) => {
   try {
-    const { checkInId, documentNumber, ctaDest } = req.body;
+    const { checkInId, documentNumber, ctaDest, cvv, extraCharges } = req.body;
     if (!checkInId) throw new Error('Missing required field: checkInId');
-    const result = await checkinService.processCheckout(checkInId, documentNumber, ctaDest);
+    const result = await checkinService.processCheckout(checkInId, documentNumber, ctaDest, cvv, extraCharges);
     res.status(200).json({ success: true, data: result });
   } catch (error) {
     next(error);
   }
 };
+
 export const embUpdate = async (req, res, next) => {
   try {
     const result = await checkinService.receiveBoardingOrLuggageUpdate(req.body);
@@ -121,6 +122,25 @@ export const embUpdate = async (req, res, next) => {
     next(error);
   }
 };
+
+export const cabinCheckoutReport = async (req, res, next) => {
+  try {
+    const result = await checkinService.receiveCabinCheckoutReport(req.body);
+    res.status(201).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const accountDetail = async (req, res, next) => {
+  try {
+    const result = await checkinService.getCheckInAccountDetail(req.params.id);
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 
 export const integrationsStatus = async (req, res, next) => {
   try {
