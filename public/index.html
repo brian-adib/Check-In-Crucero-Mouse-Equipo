@@ -1417,15 +1417,17 @@ async function verificarSemaforoVecinos() {
     if (!json.success) return;
     const svcs = Object.values(json.data.services || {});
     cont.innerHTML = svcs.map(s => {
-      const cls = s.online ? 'ok' : 'warn';
+      const color = s.online ? '#16a34a' : '#f59e0b';
+      const bg = s.online ? '#dcfce7' : '#fef3c7';
+      const border = s.online ? '#86efac' : '#fde68a';
       const label = s.name.split(' ')[0];
-      return `<div class="stat-pill" title="${s.name}: ${s.status} (${s.url || 'sin URL'})"><span class="semaforo-dot ${cls}"></span> ${label}</div>`;
+      return `<div class="stat-pill" style="background:${bg}; border:2px solid ${border};" title="${s.name}: ${s.status} (${s.url || 'sin URL'})"><span style="color:${color}; font-size:22px; line-height:1;">●</span> ${label}</div>`;
     }).join('');
   } catch {
-    cont.innerHTML = `<div class="stat-pill"><span class="semaforo-dot warn"></span> Red sin verificar</div>`;
+    cont.innerHTML = `<div class="stat-pill" style="background:#fef3c7; border:2px solid #fde68a;"><span style="color:#f59e0b; font-size:22px; line-height:1;">●</span> Red sin verificar</div>`;
   }
-
 }
+
 
 /* ================= INIT ================= */
 cambiarRol('recepcion');
