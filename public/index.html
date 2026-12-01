@@ -147,7 +147,11 @@ body.dark .sidebar { background: #0c1a19; border-right: 1px solid var(--line); }
 .main-content { flex: 1; padding: 32px 36px; max-width: 1440px; margin: 0 auto; width: 100%; overflow-y: auto; height: 100dvh; }
 header.page-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 24px; border-bottom: 1px solid var(--line); padding-bottom: 16px; gap: 16px; flex-wrap: wrap; }
 .header-stats { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
-.stat-pill { background: var(--card); border: 1px solid var(--line); padding: 8px 16px; border-radius: 99px; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+.stat-pill { background: var(--card); border: 1px solid var(--line); padding: 9px 18px; border-radius: 99px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+.semaforo-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.semaforo-dot.ok { background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.22); }
+.semaforo-dot.warn { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22); }
+
 .clock { font: 600 22px 'Newsreader', serif; font-variant-numeric: tabular-nums; }
 
 /* ================= DASHBOARD STATS ================= */
@@ -260,10 +264,11 @@ header.page-header { display: flex; justify-content: space-between; align-items:
       <h1 id="page-title">Dashboard de Recepción</h1>
       <p id="page-subtitle" class="mut">Gestiona el check-in y check-out de pasajeros.</p>
     </div>
-        <div class="header-stats">
-      <div id="semaforo-vecinos" class="row" style="gap:8px;flex-wrap:wrap;">
-        <div class="stat-pill"><span style="color:var(--warn);">●</span> Verificando vecinos...</div>
+    <div class="header-stats">
+      <div id="semaforo-vecinos" class="row" style="gap:10px;flex-wrap:wrap;">
+        <div class="stat-pill"><span class="semaforo-dot warn"></span> Verificando vecinos...</div>
       </div>
+
       <button class="btn ghost sm" onclick="verificarSemaforoVecinos()" title="Probar túneles en vivo">Probar Red</button>
       <div class="stat-pill">Equipo 11</div>
       <div id="clock" class="clock">--:--:--</div>
@@ -1411,13 +1416,14 @@ async function verificarSemaforoVecinos() {
     if (!json.success) return;
     const svcs = Object.values(json.data.services || {});
     cont.innerHTML = svcs.map(s => {
-      const color = s.online ? 'var(--ok)' : 'var(--warn)';
+      const cls = s.online ? 'ok' : 'warn';
       const label = s.name.split(' ')[0];
-      return `<div class="stat-pill" title="${s.name}: ${s.status} (${s.url || 'sin URL'})"><span style="color:${color};">●</span> ${label}</div>`;
+      return `<div class="stat-pill" title="${s.name}: ${s.status} (${s.url || 'sin URL'})"><span class="semaforo-dot ${cls}"></span> ${label}</div>`;
     }).join('');
   } catch {
-    cont.innerHTML = `<div class="stat-pill"><span style="color:var(--warn);">●</span> Red sin verificar</div>`;
+    cont.innerHTML = `<div class="stat-pill"><span class="semaforo-dot warn"></span> Red sin verificar</div>`;
   }
+
 }
 
 /* ================= INIT ================= */
