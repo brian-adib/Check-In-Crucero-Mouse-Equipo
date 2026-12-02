@@ -1,4 +1,4 @@
-﻿import { pool } from '../db/client.js';
+import { pool } from '../db/client.js';
 import QRCode from 'qrcode';
 
 const RESERVATIONS_URL = process.env.RESERVATIONS_URL || 'http://localhost:3001/api/reservations/confirm';
@@ -876,9 +876,21 @@ export const assignCabin = async (data) => {
 };
 export const getCabins = async () => {
   const targetUrl = (process.env.CABIN_AVAILABILITY_URL || CABIN_AVAILABILITY_URL).trim();
-  const isEquipo10Api = /\/api\/v1\/cabinas\/?$/i.test(targetUrl);
+  const baseCatalog = [
+    { id: 1, num: '101', cat: 'Estándar', cap: 2, defaultOcup: 'LIBRE', defaultCond: 'LISTA' },
+    { id: 2, num: '102', cat: 'Estándar', cap: 2, defaultOcup: 'LIBRE', defaultCond: 'LISTA' },
+    { id: 3, num: '103', cat: 'Exterior', cap: 2, defaultOcup: 'LIBRE', defaultCond: 'LISTA' },
+    { id: 4, num: '104', cat: 'Exterior', cap: 2, defaultOcup: 'LIBRE', defaultCond: 'MANTENIMIENTO' },
+    { id: 5, num: '105', cat: 'Balcón', cap: 3, defaultOcup: 'LIBRE', defaultCond: 'LISTA' },
+    { id: 6, num: '106', cat: 'Balcón', cap: 3, defaultOcup: 'LIBRE', defaultCond: 'LISTA' },
+    { id: 7, num: '107', cat: 'Suite', cap: 4, defaultOcup: 'LIBRE', defaultCond: 'LISTA' },
+    { id: 8, num: '108', cat: 'Suite', cap: 4, defaultOcup: 'LIBRE', defaultCond: 'LISTA' },
+  ];
 
-  if (isEquipo10Api) {
+  let liveMap = new Map();
+  let source = 'CATALOGO_SINCRONIZADO';
+
+  if (targetUrl && !targetUrl.includes('localhost')) {
     try {
       const cleanBase = targetUrl.replace(/\/+$/, '');
       const listaResp = await fetchExternalService(cleanBase);
@@ -891,56 +903,69 @@ export const getCabins = async () => {
         : [];
 
       if (listaCabinas.length > 0) {
-        return listaCabinas.map((c) => {
-          const numStr = normalizeCabinNumber(c.numero || c.num_cabina || c.id);
-          const estRaw = String(c.estado || c.estatus || 'DISPONIBLE').toUpperCase();
-          const enMant = estRaw.includes('MANTEN') || Boolean(c.en_mantenimiento);
-          const ocupada = estRaw.includes('OCUPAD') || estRaw.includes('APARTAD');
-          const estadoNorm = enMant ? 'Mantenimiento' : ocupada ? 'Ocupada' : 'Disponible';
-          return {
-            id_cabina: c.id || c.id_cabina,
-            id_cabina_externo: String(c.id || c.id_cabina || numStr),
-            num_cabina: numStr,
-            categoria_tipo: c.tipo || c.categoria || EQUIPO10_CABIN_CATALOG[numStr]?.categoria || 'Estándar',
-            capacidad: Number(c.capacidad || 2),
-            estatus_operativo: estRaw,
-            en_mantenimiento: enMant,
-            enlazable_reserva: !enMant && !ocupada,
-            estado: estadoNorm,
-            precio_noche: Number(c.precio || c.tarifa || 0),
-            source: 'EQUIPO_10_LIVE',
-          };
-        });
+        source = 'EQUIPO_10_LIVE';
+        for (const item of listaCabinas) {
+          const numStr = normalizeCabinNumber(item.numero || item.numeroCabina || item.num_cabina || item.id);
+          liveMap.set(numStr, item);
+        }
       }
     } catch (err) {
       console.warn(`[FALLBACK GET CABINS] No se pudo consultar listado vivo de Equipo 10 (${err.message}).`);
     }
   }
 
-  const result = await pool.query(
-    `SELECT id_cabina, id_cabina_externo, num_cabina, categoria_tipo, capacidad,
-            estatus_operativo, en_mantenimiento, enlazable_reserva, estado, fecha_actualizacion
-     FROM Cabina
-     WHERE num_cabina ~ '^10[1-8]$'
-     ORDER BY num_cabina ASC`
-  );
+  return baseCatalog.map((b) => {
+    const ext = liveMap.get(b.num);
+    if (ext) {
+      const ocupacion = String(ext.ocupacion || ext.reserva || 'LIBRE').toUpperCase();
+      const condicion = String(ext.condicion || ext.estado || 'LISTA').toUpperCase();
+      const enMant = condicion.includes('MANTEN') || condicion.includes('LIMPIEZA') || condicion.includes('ACONDICION');
+      const ocupada = ocupacion === 'OCUPADA';
+      const reservada = ocupacion === 'RESERVADA' || ocupacion === 'APARTADA';
+      const estadoNorm = enMant
+        ? (condicion === 'LIMPIEZA' ? 'Limpieza' : 'Mantenimiento')
+        : ocupada
+        ? 'Ocupada'
+        : reservada
+        ? 'Reservada'
+        : 'Disponible';
 
-  if (result.rows.length > 0) return result.rows;
+      return {
+        id_cabina: ext.id || ext.id_cabina || ext.idCabina || b.id,
+        id_cabina_externo: String(ext.id || ext.id_cabina || ext.idCabina || b.id),
+        num_cabina: b.num,
+        categoria_tipo: ext.tipo || ext.categoria || b.cat,
+        capacidad: Number(ext.capacidad || b.cap),
+        ocupacion,
+        condicion,
+        puede_checkin: Boolean(ext.puede_checkin ?? (ocupacion === 'RESERVADA' && condicion === 'LISTA')),
+        estatus_operativo: `${ocupacion} · ${condicion}`,
+        en_mantenimiento: enMant,
+        enlazable_reserva: !enMant && !ocupada,
+        estado: estadoNorm,
+        precio_noche: Number(ext.precio || ext.tarifa || 0),
+        source,
+      };
+    }
 
-  return Object.values(EQUIPO10_CABIN_CATALOG).map((c) => ({
-    id_cabina: c.id,
-    id_cabina_externo: String(c.id),
-    num_cabina: c.numero,
-    categoria_tipo: c.categoria,
-    capacidad: 2,
-    estatus_operativo: 'DISPONIBLE',
-    en_mantenimiento: false,
-    enlazable_reserva: true,
-    estado: 'Disponible',
-    source: 'CATALOGO_BASE',
-  }));
+    const isMaint = b.defaultCond !== 'LISTA';
+    return {
+      id_cabina: b.id,
+      id_cabina_externo: String(b.id),
+      num_cabina: b.num,
+      categoria_tipo: b.cat,
+      capacidad: b.cap,
+      ocupacion: b.defaultOcup,
+      condicion: b.defaultCond,
+      puede_checkin: false,
+      estatus_operativo: `${b.defaultOcup} · ${b.defaultCond}`,
+      en_mantenimiento: isMaint,
+      enlazable_reserva: !isMaint,
+      estado: isMaint ? 'Mantenimiento' : 'Disponible',
+      source,
+    };
+  });
 };
-
 
 // 6. GENERAR QR (SU02) Y NOTIFICAR INTERFAZ 10 DATOS_PASAJERO A E9 (EQUIPAJE / EMBARQUE)
 export const generateQR = async (checkInId) => {
