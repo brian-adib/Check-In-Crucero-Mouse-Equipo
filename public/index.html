@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -1000,49 +1000,53 @@ function resolverExcepcion(index, autorizar) {
 }
 
 /* ================= FLUJO CHECK-OUT REAL ================= */
+let ULTIMO_COMPROBANTE_CO = null;
+let ULTIMO_DETALLE_CUENTA = null;
+
 function renderCheckout() {
-    $("#view").innerHTML = `
+  $("#view").innerHTML = `
     <div class="card">
-      <h3>Procesar Check-out y Liquidación de Cabina (ST08 - ST12)</h3>
-      <p class="mut mt">Visualiza los consumos y daños reportados por <b>Cabinas (Equipo 10)</b> y cobra el saldo al <b>Banco (Equipo 1)</b> con formato oficial.</p>
+      <h3>Check-out y Liquidación de Cabina</h3>
+      <p class="mut" style="font-size:14px;">Consulta consumos y daños de cabina, exporta el estado de cuenta a PDF o liquida el saldo con Banco.</p>
       <div class="grid mt">
         <div>
-          <label for="co-checkin-id">Check-In ID (SERIAL numérico)</label>
-          <input id="co-checkin-id" type="number" min="1" placeholder="Ej. 1" onchange="consultarDetalleCuentaCheckout()">
+          <label for="co-checkin-id">Check-In ID</label>
+          <input id="co-checkin-id" type="number" min="1" placeholder="Ej. 8" onchange="consultarDetalleCuentaCheckout()">
         </div>
         <div>
-          <label for="co-doc">Tarjeta del Pasajero (opcional si ya viene en Reserva)</label>
-          <input id="co-doc" type="text" placeholder="Ej. 4532111122223333">
+          <label for="co-doc">Tarjeta del Pasajero (opcional)</label>
+          <input id="co-doc" type="text" placeholder="Auto desde reserva o 16 dígitos">
         </div>
         <div>
-          <label for="co-ctadest">ID Cliente / Cuenta Destino Banco (opcional)</label>
-          <input id="co-ctadest" type="text" placeholder="Ej. CTA-0011 o vacío para auto">
+          <label for="co-ctadest">Cuenta Destino / ID Cliente (opcional)</label>
+          <input id="co-ctadest" type="text" placeholder="Auto o Ej. CTA-0011">
         </div>
       </div>
       <div class="row mt">
-        <button class="btn ghost" type="button" onclick="consultarDetalleCuentaCheckout()">Consultar Consumos / Daños (Cabinas E10)</button>
-        <button class="btn" type="button" onclick="ejecutarCheckoutReal()">Ejecutar Check-out y Cobrar Saldo</button>
+        <button class="btn ghost" type="button" onclick="consultarDetalleCuentaCheckout()">Consultar Estado de Cuenta</button>
+        <button class="btn" type="button" onclick="ejecutarCheckoutReal()">Liquidar Saldo y Cerrar Check-out</button>
       </div>
 
-      <!-- Tarjeta de Detalle de Consumos y Daños reportados por Cabinas (E10) -->
       <div id="checkout-account-card" class="card mt" style="display:none; background:var(--bg); border-left:4px solid var(--brass);">
         <div class="row sp">
           <div>
-            <h4 style="font-size:16px;">Detalle de Consumos y Daños en Cabina</h4>
-            <p id="co-acc-meta" class="mut">Sin consultar</p>
+            <h4 style="font-size:17px;">Estado de Cuenta · Consumos y Daños</h4>
+            <p id="co-acc-meta" style="font-size:14px; color:var(--mut); margin-top:2px;">Sin consultar</p>
           </div>
-          <span id="co-acc-badge" class="tag">Pendiente</span>
+          <div class="row" style="gap:8px;">
+            <span id="co-acc-badge" class="tag">Pendiente</span>
+            <button class="btn ghost sm" type="button" onclick="exportarDetalleCuentaPDF()">Exportar Detalle a PDF</button>
+          </div>
         </div>
         <div id="co-acc-items" class="mt"></div>
-        <div class="row sp mt" style="border-top:1px solid var(--line); padding-top:10px;">
-          <b>Total Extra a Cobrar a Tarjeta:</b>
-          <b id="co-acc-total" style="font-size:18px; color:var(--sea);">$0.00 MXN</b>
+        <div class="row sp mt" style="border-top:1px solid var(--line); padding-top:12px;">
+          <span style="font-size:15px; font-weight:700;">Saldo Pendiente a Cobrar:</span>
+          <b id="co-acc-total" style="font-size:20px; color:var(--sea);">$0.00 MXN</b>
         </div>
       </div>
 
       <div id="checkout-result" class="mt"></div>
 
-      <!-- Formato Oficial de Comprobante de Cobro (Receipt) -->
       <div id="checkout-receipt-card" class="ticket-container mt" style="display:none; max-width:620px; border-style:solid; border-color:var(--ok);">
         <div class="ticket-header">
           <h2>Crucero Mouse · Comprobante de Check-out</h2>
@@ -1050,64 +1054,53 @@ function renderCheckout() {
         </div>
         <div class="ticket-grid" id="rec-grid"></div>
         <div class="ticket-item" style="margin-bottom:14px;">
-          <label>Desglose de Conceptos Liquidados (Consumos / Daños)</label>
-          <div id="rec-desglose" style="font-size:13px; font-family:inherit; font-weight:400; margin-top:6px;"></div>
+          <label>Conceptos Liquidados</label>
+          <div id="rec-desglose" style="font-size:14px; font-family:inherit; font-weight:400; margin-top:6px;"></div>
         </div>
         <div class="row sp" style="border-top:2px dashed var(--line); padding-top:14px; margin-bottom:14px;">
-          <b>TOTAL COBRADO A TARJETA:</b>
+          <b>TOTAL COBRADO:</b>
           <b id="rec-total" style="font-size:20px; color:var(--ok);">$0.00 MXN</b>
         </div>
         <div class="row sp">
           <span class="mut" id="rec-fecha">Fecha: --</span>
-          <button class="btn sm" type="button" onclick="imprimirComprobanteCheckout()">Imprimir Formato de Cobro</button>
-        </div>
-      </div>
-    </div>
-
-
-    <div class="card mt">
-      <h3>Cobro Directo a Banco (Interfaz 1 · DATOS_TRANS)</h3>
-      <p class="mut mt">Envía un cargo directo al microservicio de Banco usando el ID de cliente / cuenta destino asignado.</p>
-      <div class="grid mt">
-        <div>
-          <label for="pay-checkin-id">Check-In ID</label>
-          <input id="pay-checkin-id" type="number" min="1" placeholder="Ej. 1">
-        </div>
-        <div>
-          <label for="pay-nom">Nombre Completo (nomCompleto)</label>
-          <input id="pay-nom" type="text" placeholder="Ej. Ana Lopez">
-        </div>
-        <div>
-          <label for="pay-ctadest">ID Cliente / ctaDest (Banco)</label>
-          <input id="pay-ctadest" type="text" placeholder="Ej. CTA-0011">
-        </div>
-        <div>
-          <label for="pay-card">Número de Tarjeta (numTarjeta)</label>
-          <input id="pay-card" type="text" placeholder="4509111122223331">
-        </div>
-        <div>
-          <label for="pay-cvv">CVV</label>
-          <input id="pay-cvv" type="text" value="123" maxlength="4">
-        </div>
-        <div>
-          <label for="pay-amount">Monto ($ MXN)</label>
-          <input id="pay-amount" type="number" min="1" value="250">
+          <button class="btn sm" type="button" onclick="imprimirComprobanteCheckout()">Exportar Comprobante a PDF</button>
         </div>
       </div>
 
-      <div class="row mt">
-        <button class="btn" onclick="ejecutarPagoBancoDirecto()">Enviar Cobro a Banco (DATOS_TRANS)</button>
-      </div>
-      <div id="pay-direct-result" class="mt"></div>
+      <details style="margin-top:22px; border-top:1px solid var(--line); padding-top:16px;">
+        <summary style="cursor:pointer; font-weight:700; color:var(--sea); font-size:15px;">+ Cargo Manual Directo a Banco (Opcional)</summary>
+        <div class="grid mt">
+          <div>
+            <label for="pay-nom">Nombre del Titular</label>
+            <input id="pay-nom" type="text" placeholder="Auto desde Check-In ID o Ej. Ana Lopez">
+          </div>
+          <div>
+            <label for="pay-card">Número de Tarjeta</label>
+            <input id="pay-card" type="text" placeholder="4509111122223331">
+          </div>
+          <div>
+            <label for="pay-cvv">CVV</label>
+            <input id="pay-cvv" type="text" value="123" maxlength="4">
+          </div>
+          <div>
+            <label for="pay-amount">Monto ($ MXN)</label>
+            <input id="pay-amount" type="number" min="1" value="250">
+          </div>
+        </div>
+        <div class="row mt">
+          <button class="btn ghost" type="button" onclick="ejecutarPagoBancoDirecto()">Enviar Cargo Directo</button>
+        </div>
+        <div id="pay-direct-result" class="mt"></div>
+      </details>
     </div>
 
     <div class="card mt">
       <div class="row sp">
         <div>
           <h3>Historial de Check-outs Realizados</h3>
-          <p class="mut">Registros cerrados en PostgreSQL (Neon) con cabina liberada y cuenta liquidada.</p>
+          <p class="mut" style="font-size:14px;">Registros cerrados con cabina liberada y cuenta liquidada.</p>
         </div>
-        <button class="btn ghost sm" onclick="cargarHistorialCheckouts()">Actualizar Historial</button>
+        <button class="btn ghost sm" onclick="cargarHistorialCheckouts()">Actualizar</button>
       </div>
       <div class="scroll mt">
         <table>
@@ -1115,14 +1108,14 @@ function renderCheckout() {
             <tr>
               <th>Check-In ID</th>
               <th>Reservación</th>
-              <th>Pasajero / Cliente</th>
+              <th>Pasajero</th>
               <th>Cabina</th>
               <th>Total Reserva</th>
               <th>Estado</th>
             </tr>
           </thead>
           <tbody id="tabla-checkouts-body">
-            <tr><td colspan="6" class="mut">Cargando historial de check-outs...</td></tr>
+            <tr><td colspan="6" class="mut">Cargando historial...</td></tr>
           </tbody>
         </table>
       </div>
@@ -1138,10 +1131,9 @@ async function cargarHistorialCheckouts() {
     const res = await fetch('/api/check-in/reservations');
     const data = await res.json();
     if (data.success && Array.isArray(data.data)) {
-            const cerrados = data.data.filter(r => ['Completado', 'Finalizado'].includes(r.estado_checkin));
-
+      const cerrados = data.data.filter(r => ['Completado', 'Finalizado'].includes(r.estado_checkin));
       if (cerrados.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="mut">Aún no hay check-outs finalizados registrados en Neon.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="mut">Aún no hay check-outs finalizados.</td></tr>`;
         return;
       }
       tbody.innerHTML = cerrados.map(r => `
@@ -1162,11 +1154,9 @@ async function cargarHistorialCheckouts() {
   }
 }
 
-let ULTIMO_COMPROBANTE_CO = null;
-
 async function consultarDetalleCuentaCheckout() {
   const checkInId = Number($("#co-checkin-id")?.value.trim());
-  if (!checkInId) return toast("Ingresa el Check-In ID numérico", "warn");
+  if (!checkInId) return toast("Ingresa el Check-In ID", "warn");
 
   const card = $("#checkout-account-card");
   const itemsDiv = $("#co-acc-items");
@@ -1183,8 +1173,9 @@ async function consultarDetalleCuentaCheckout() {
       return;
     }
     const d = json.data;
+    ULTIMO_DETALLE_CUENTA = d;
     card.style.display = 'block';
-    metaEl.textContent = `Pasajero: ${d.nombre_completo} · Reserva: ${d.num_reservacion} · Cabina: ${d.num_cabina || 'N/A'}`;
+    metaEl.textContent = `${d.nombre_completo} · Reserva ${d.num_reservacion} · Cabina ${d.num_cabina || 'N/A'}`;
     badgeEl.textContent = d.estado_cuenta || 'Abierta';
     badgeEl.className = `tag ${d.totalPendiente > 0 ? 'err' : 'ok'}`;
 
@@ -1192,11 +1183,11 @@ async function consultarDetalleCuentaCheckout() {
     const pagados = Array.isArray(d.cargosPagados) ? d.cargosPagados : [];
 
     if (pendientes.length === 0 && pagados.length === 0) {
-      itemsDiv.innerHTML = `<p class="mut">Sin consumos ni daños registrados en esta cabina.</p>`;
+      itemsDiv.innerHTML = `<p class="mut" style="font-size:14px;">Sin consumos ni daños registrados en esta cabina.</p>`;
     } else {
       itemsDiv.innerHTML = `
         <table>
-          <thead><tr><th>Concepto (Consumo / Daño)</th><th>Estado</th><th style="text-align:right;">Monto</th></tr></thead>
+          <thead><tr><th>Concepto</th><th>Estado</th><th style="text-align:right;">Monto</th></tr></thead>
           <tbody>
             ${pendientes.map(c => `<tr><td>${c.descripcion}</td><td><span class="tag err">Por cobrar</span></td><td style="text-align:right;"><b>$${Number(c.monto).toFixed(2)}</b></td></tr>`).join('')}
             ${pagados.map(c => `<tr><td>${c.descripcion}</td><td><span class="tag ok">Cobrado (${c.folio_confirmacion || 'OK'})</span></td><td style="text-align:right;">$${Number(c.monto).toFixed(2)}</td></tr>`).join('')}
@@ -1211,6 +1202,63 @@ async function consultarDetalleCuentaCheckout() {
   }
 }
 
+function exportarDetalleCuentaPDF() {
+  if (!ULTIMO_DETALLE_CUENTA) return toast("Primero consulta un Check-In ID", "warn");
+  const d = ULTIMO_DETALLE_CUENTA;
+  const todos = [...(d.cargosPendientes || []), ...(d.cargosPagados || [])];
+  const rowsHtml = todos.length > 0
+    ? todos.map(c => `
+        <tr>
+          <td>${c.descripcion}</td>
+          <td>${c.id_cobro ? `Cobrado (${c.folio_confirmacion || 'OK'})` : 'Por cobrar'}</td>
+          <td style="text-align:right;">$${Number(c.monto).toFixed(2)} MXN</td>
+        </tr>`).join('')
+    : `<tr><td colspan="3">Sin consumos ni daños registrados en esta cabina</td></tr>`;
+
+  const w = window.open('', '_blank');
+  w.document.write(`
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+      <meta charset="UTF-8">
+      <title>Estado de Cuenta - ${d.num_reservacion}</title>
+      <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; padding: 36px; color: #111; }
+        .box { border: 2px solid #0f3f3a; border-radius: 10px; padding: 24px; max-width: 700px; margin: 0 auto; }
+        h2 { color: #0f3f3a; margin: 0 0 4px; text-align: center; }
+        .sub { text-align: center; color: #555; font-size: 13px; margin-bottom: 20px; border-bottom: 2px solid #b08a42; padding-bottom: 12px; }
+        .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; margin-bottom: 16px; }
+        .meta div strong { display: block; color: #555; font-size: 11px; text-transform: uppercase; }
+        table { width: 100%; border-collapse: collapse; margin: 14px 0; }
+        th, td { border: 1px solid #ccc; padding: 10px 12px; font-size: 13px; text-align: left; }
+        th { background: #f3ead6; }
+        .tot { font-size: 15px; font-weight: bold; text-align: right; margin-top: 12px; color: #0f3f3a; }
+      </style>
+    </head>
+    <body>
+      <div class="box">
+        <h2>Crucero Mouse Resort &amp; Casino</h2>
+        <div class="sub">Estado de Cuenta · Detalle de Consumos y Daños<br>Check-In #${d.id_registro} · Reserva: ${d.num_reservacion}</div>
+        <div class="meta">
+          <div><strong>Pasajero</strong>${d.nombre_completo} (${d.id_cliente_externo || 'N/A'})</div>
+          <div><strong>Cabina</strong>${d.num_cabina || 'N/A'} (${d.categoria_tipo || 'Estándar'})</div>
+          <div><strong>Estado de Cuenta</strong>${d.estado_cuenta || 'Abierta'}</div>
+          <div><strong>Fecha de Emisión</strong>${new Date().toLocaleString()}</div>
+        </div>
+        <table>
+          <thead><tr><th>Concepto</th><th>Estatus</th><th style="text-align:right;">Monto</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="tot">Total Ya Cobrado: $${Number(d.totalPagado || 0).toFixed(2)} MXN</div>
+        <div class="tot">Saldo Pendiente a Cobrar: $${Number(d.totalPendiente || 0).toFixed(2)} MXN</div>
+      </div>
+      <script>window.print();<\/script>
+    </body>
+    </html>
+  `);
+  w.document.close();
+}
+
 function imprimirComprobanteCheckout() {
   if (!ULTIMO_COMPROBANTE_CO) return;
   const r = ULTIMO_COMPROBANTE_CO;
@@ -1220,37 +1268,45 @@ function imprimirComprobanteCheckout() {
 
   const w = window.open('', '_blank');
   w.document.write(`
-    <html><head><title>Comprobante Check-out - ${r.folio}</title>
-    <style>
-      body { font-family: 'Helvetica Neue', Arial, sans-serif; padding: 36px; color: #111; }
-      .box { border: 2px solid #0f3f3a; border-radius: 10px; padding: 24px; max-width: 680px; margin: 0 auto; }
-      h2 { color: #0f3f3a; margin: 0 0 4px; text-align: center; }
-      .sub { text-align: center; color: #555; font-size: 13px; margin-bottom: 20px; border-bottom: 2px solid #b08a42; padding-bottom: 12px; }
-      table { width: 100%; border-collapse: collapse; margin: 14px 0; }
-      th, td { border: 1px solid #ccc; padding: 9px 12px; font-size: 13px; text-align: left; }
-      th { background: #f3ead6; }
-      .tot { font-size: 16px; font-weight: bold; text-align: right; margin-top: 14px; color: #0f3f3a; }
-    </style></head><body>
-    <div class="box">
-      <h2>Crucero Mouse Resort &amp; Casino</h2>
-      <div class="sub"><strong>Formato Oficial de Liquidación y Check-out</strong><br>Folio Transacción Banco: <b>${r.folio}</b></div>
-      <table>
-        <tr><th>Pasajero Titular</th><td>${r.pasajero}</td></tr>
-        <tr><th>Cabina Asignada</th><td>${r.cabina}</td></tr>
-        <tr><th>Tarjeta Cargada</th><td>•••• •••• •••• ${r.tarjetaTerminacion}</td></tr>
-        <tr><th>Cuenta Destino</th><td>${r.cuentaDestino}</td></tr>
-        <tr><th>Estatus Banco (EDO_TRANS)</th><td>${r.estadoBanco}</td></tr>
-        <tr><th>Fecha y Hora</th><td>${new Date(r.fecha).toLocaleString()}</td></tr>
-      </table>
-      <h4>Detalle de Consumos y Daños Cobrados</h4>
-      <table>
-        <thead><tr><th>Concepto</th><th style="text-align:right;">Importe</th></tr></thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-      <div class="tot">TOTAL COBRADO: $${Number(r.totalCobrado || 0).toFixed(2)} MXN</div>
-    </div>
-    <script>window.print();<\/script>
-    </body></html>
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+      <meta charset="UTF-8">
+      <title>Comprobante Check-out - ${r.folio}</title>
+      <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; padding: 36px; color: #111; }
+        .box { border: 2px solid #0f3f3a; border-radius: 10px; padding: 24px; max-width: 680px; margin: 0 auto; }
+        h2 { color: #0f3f3a; margin: 0 0 4px; text-align: center; }
+        .sub { text-align: center; color: #555; font-size: 13px; margin-bottom: 20px; border-bottom: 2px solid #b08a42; padding-bottom: 12px; }
+        .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; margin-bottom: 16px; }
+        .meta div strong { display: block; color: #555; font-size: 11px; text-transform: uppercase; }
+        table { width: 100%; border-collapse: collapse; margin: 14px 0; }
+        th, td { border: 1px solid #ccc; padding: 9px 12px; font-size: 13px; text-align: left; }
+        th { background: #f3ead6; }
+        .tot { font-size: 16px; font-weight: bold; text-align: right; margin-top: 14px; color: #0f3f3a; }
+      </style>
+    </head>
+    <body>
+      <div class="box">
+        <h2>Crucero Mouse Resort &amp; Casino</h2>
+        <div class="sub">Formato Oficial de Liquidación y Check-out<br>Folio Transacción Banco: ${r.folio}</div>
+        <div class="meta">
+          <div><strong>Pasajero Titular</strong>${r.pasajero}</div>
+          <div><strong>Cabina Asignada</strong>${r.cabina}</div>
+          <div><strong>Tarjeta Cargada</strong>•••• •••• •••• ${r.tarjetaTerminacion}</div>
+          <div><strong>Cuenta Destino</strong>${r.cuentaDestino}</div>
+          <div><strong>Estatus Banco</strong>${r.estadoBanco}</div>
+          <div><strong>Fecha y Hora</strong>${new Date(r.fecha).toLocaleString()}</div>
+        </div>
+        <table>
+          <thead><tr><th>Concepto</th><th style="text-align:right;">Importe</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="tot">TOTAL COBRADO: $${Number(r.totalCobrado || 0).toFixed(2)} MXN</div>
+      </div>
+      <script>window.print();<\/script>
+    </body>
+    </html>
   `);
   w.document.close();
 }
@@ -1262,13 +1318,11 @@ async function ejecutarCheckoutReal() {
   const resDiv = $("#checkout-result");
   const recCard = $("#checkout-receipt-card");
   if (!checkInId) {
-    return toast("Ingresa el Check-In ID numérico", "warn");
+    return toast("Ingresa el Check-In ID", "warn");
   }
-
   logTrace("ST08-ST12", `POST /api/check-in/checkout (${checkInId})`, "INFO");
-  resDiv.innerHTML = `<div class="note">Consultando Cabinas y procesando liquidación con Banco...</div>`;
+  resDiv.innerHTML = `<div class="note">Procesando liquidación con Banco...</div>`;
   if (recCard) recCard.style.display = 'none';
-
   try {
     const res = await fetch('/api/check-in/checkout', {
       method: 'POST',
@@ -1279,18 +1333,12 @@ async function ejecutarCheckoutReal() {
     if (data.success) {
       logTrace("ST08-ST12", `200 OK · ${data.data.message}`, data.data.fallbackMode ? "WARN" : "OK");
       resDiv.innerHTML = `<div class="note ok"><strong>${data.data.message}</strong></div>`;
-
       if (data.data.receipt && recCard) {
         const r = data.data.receipt;
         ULTIMO_COMPROBANTE_CO = r;
         recCard.style.display = 'block';
         $("#rec-folio").textContent = `Folio Banco: ${r.folio} · Estatus: ${r.estadoBanco}`;
-        $("#rec-grid").innerHTML = `
-          <div class="ticket-item"><label>Pasajero</label><div>${r.pasajero}</div></div>
-          <div class="ticket-item"><label>Cabina</label><div>${r.cabina}</div></div>
-          <div class="ticket-item"><label>Tarjeta</label><div>•••• ${r.tarjetaTerminacion}</div></div>
-          <div class="ticket-item"><label>Cuenta Destino</label><div>${r.cuentaDestino}</div></div>
-        `;
+        $("#rec-grid").innerHTML = `<div class="ticket-item"><label>Pasajero</label><div>${r.pasajero}</div></div> <div class="ticket-item"><label>Cabina</label><div>${r.cabina}</div></div> <div class="ticket-item"><label>Tarjeta</label><div>•••• ${r.tarjetaTerminacion}</div></div> <div class="ticket-item"><label>Cuenta Destino</label><div>${r.cuentaDestino}</div></div>`;
         const items = Array.isArray(r.desglose) ? r.desglose : [];
         $("#rec-desglose").innerHTML = items.length > 0
           ? items.map(d => `<div class="row sp" style="padding:4px 0; border-bottom:1px solid var(--line);"><span>${d.concepto}</span><b>$${Number(d.monto).toFixed(2)}</b></div>`).join('')
@@ -1298,7 +1346,6 @@ async function ejecutarCheckoutReal() {
         $("#rec-total").textContent = `$${Number(r.totalCobrado || 0).toFixed(2)} MXN`;
         $("#rec-fecha").textContent = `Emitido: ${new Date(r.fecha).toLocaleString()}`;
       }
-
       toast("Check-out completado", "ok");
       consultarDetalleCuentaCheckout();
       cargarHistorialCheckouts();
@@ -1313,18 +1360,16 @@ async function ejecutarCheckoutReal() {
 }
 
 async function ejecutarPagoBancoDirecto() {
-  const checkInId = Number($("#pay-checkin-id").value.trim());
+  const checkInId = Number($("#co-checkin-id").value.trim());
   const nomCompleto = $("#pay-nom").value.trim() || undefined;
-  const ctaDest = $("#pay-ctadest").value.trim() || undefined;
-  const documentNumber = $("#pay-card").value.trim() || undefined;
+  const ctaDest = $("#co-ctadest").value.trim() || undefined;
+  const documentNumber = $("#pay-card").value.trim() || $("#co-doc").value.trim() || undefined;
   const cvv = $("#pay-cvv").value.trim() || undefined;
   const amount = Number($("#pay-amount").value);
   const resDiv = $("#pay-direct-result");
-
   if (!checkInId || !amount) {
-    return toast("Ingresa Check-In ID y Monto válido", "warn");
+    return toast("Ingresa el Check-In ID arriba y un monto válido", "warn");
   }
-
   logTrace("DATOS_TRANS", `POST /api/check-in/pay (checkInId: ${checkInId}, tit: ${nomCompleto || 'BD'}, ctaDest: ${ctaDest || 'AUTO'}, $${amount})`, "INFO");
   try {
     const res = await fetch('/api/check-in/pay', {
@@ -1332,24 +1377,22 @@ async function ejecutarPagoBancoDirecto() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ checkInId, nomCompleto, amount, documentNumber, ctaDest, cvv })
     });
-
     const data = await res.json();
     if (data.success) {
       const esFallback = data.data.fallbackMode;
       logTrace("EDO_TRANS", `${data.data.edoTr || data.data.paymentStatus} · Folio: ${data.data.folio}`, esFallback ? "WARN" : "OK");
-      resDiv.innerHTML = `<p style="margin-top:8px;"><strong>${data.data.message}</strong> · Folio: <code>${data.data.folio}</code></p>`;
+      resDiv.innerHTML = `<div class="note ok"><strong>${data.data.message}</strong> · Folio: <code>${data.data.folio}</code></div>`;
       toast(esFallback ? "Banco en contingencia (Pendiente)" : "Cobro aprobado por Banco", esFallback ? "warn" : "ok");
+      consultarDetalleCuentaCheckout();
     } else {
       logTrace("EDO_TRANS", `Error: ${data.error?.message || 'Rechazado'}`, "ERROR");
-      resDiv.innerHTML = `<p style="color:#b91c1c;margin-top:8px;">❌ ${data.error?.message || 'Error al procesar pago'}</p>`;
+      resDiv.innerHTML = `<div class="note err">❌ ${data.error?.message || 'Error al procesar pago'}</div>`;
     }
   } catch {
     logTrace("EDO_TRANS", "Error de red al conectar con Banco", "ERROR");
     toast("Error de conexión con el servidor", "err");
   }
-}
-
-/* ================= EXPORTAR FORMATO FR011 ================= */
+}/* ================= EXPORTAR FORMATO FR011 ================= */
 function generarFR011() {
   if (!W || !currentCheckInId) {
     return toast("Primero debes iniciar un Check-in válido", "warn");
