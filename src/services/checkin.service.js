@@ -688,7 +688,7 @@ export const assignCabin = async (data) => {
 
   try {
     if (isEquipo10Api) {
-      const cleanBase = targetUrl.replace(/\/+$/, '');
+      const cleanBase = targetUrl.replace(/\/+$/, '').replace(/\/cabinas$/i, '') + '/cabinas';
       const digits = String(numCabina || '').replace(/\D/g, '');
       const n = Number(digits);
       const targetNumStr = n >= 1 && n <= 8 ? String(100 + n) : String(n || 101);
@@ -892,7 +892,7 @@ export const getCabins = async () => {
 
   if (targetUrl && !targetUrl.includes('localhost')) {
     try {
-      const cleanBase = targetUrl.replace(/\/+$/, '');
+      const cleanBase = targetUrl.replace(/\/+$/, '').replace(/\/cabinas$/i, '') + '/cabinas';
       const listaResp = await fetchExternalService(cleanBase);
       const listaCabinas = Array.isArray(listaResp)
         ? listaResp
