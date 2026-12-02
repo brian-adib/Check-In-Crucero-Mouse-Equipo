@@ -684,7 +684,7 @@ export const assignCabin = async (data) => {
   let result = null;
   let isCabinServiceOffline = false;
 
-  const isEquipo10Api = /\/api\/v1\/cabinas\/?$/i.test(targetUrl);
+  const isEquipo10Api = /\/api\/v1(\/cabinas)?\/?$/i.test(targetUrl);
 
   try {
     if (isEquipo10Api) {
@@ -710,8 +710,8 @@ export const assignCabin = async (data) => {
         cabEncontrada?.id || cabEncontrada?.id_cabina || (n >= 1 && n <= 8 ? n : n >= 101 && n <= 108 ? n - 100 : 1);
 
       const infoCab = cabEncontrada || (await fetchExternalService(`${cleanBase}/${externalCabinId}`));
-      const est = String(infoCab.estado || infoCab.estatus || 'DISPONIBLE').toUpperCase();
-      if (est.includes('MANTEN') || est.includes('OCUPAD')) {
+      const est = String(infoCab.condicion || infoCab.estado || infoCab.estatus || 'LISTA').toUpperCase(); const ocup = String(infoCab.ocupacion || 'LIBRE').toUpperCase();
+      if (est.includes('MANTEN') || est.includes('LIMPIEZA') || ocup === 'OCUPADA') {
         const error = new Error(`Cabina ${numCabina} no disponible (${est})`);
         error.code = 'ERR_CABIN_FULL';
         error.statusCode = 409;
