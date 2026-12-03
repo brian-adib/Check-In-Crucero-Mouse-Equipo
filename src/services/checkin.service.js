@@ -1357,15 +1357,15 @@ export const getCheckInAccountDetail = async (checkInId) => {
     if (targetUrl && !targetUrl.includes('localhost')) {
       try {
         const apiV1Root = targetUrl.replace(/\/+$/, '').replace(/\/cabinas$/i, '');
-        const params = new URLSearchParams();
-        if (info.num_cabina) params.set('numeroCabina', info.num_cabina);
-        if (info.num_reservacion) params.set('folioReservacion', info.num_reservacion);
-
-        const extReport = await fetchExternalService(`${apiV1Root}/checkout?${params.toString()}`);
-        const repData = extReport?.data || extReport;
-        const tieneItems =
-          (Array.isArray(repData?.consumos) && repData.consumos.length > 0) ||
-          (Array.isArray(repData?.danos) && repData.danos.length > 0);
+        const extListResp = await fetchExternalService(`${apiV1Root}/reportes-checkout`);
+        const extList = Array.isArray(extListResp) ? extListResp : Array.isArray(extListResp?.data) ? extListResp.data : [];
+        const repData = extList.find((it) => {
+          const cabMatch = info.num_cabina && normalizeCabinNumber(it.numeroCabina || it.num_cabina || it.idCabina || '') === info.num_cabina;
+          const resMatch = info.num_reservacion && String(it.noReservacion || it.folioReservacion || '').toUpperCase() === info.num_reservacion;
+          const hasCharges = (Array.isArray(it.consumos) && it.consumos.length > 0) || (Array.isArray(it.danos) && it.danos.length > 0);
+          return (cabMatch || resMatch) && hasCharges;
+        });
+        const tieneItems = Boolean(repData);
 
         if (repData && tieneItems) {
           await receiveCabinCheckoutReport({
