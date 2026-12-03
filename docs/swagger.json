@@ -1,770 +1,811 @@
 {
-  "openapi": "3.0.0",
-  "info": {
-    "title": "Crucero Mouse Check-In API",
-    "version": "1.5.0",
-    "description": "Microservicio de Check-in y Check-out (Equipo 11) respaldado por PostgreSQL en Neon (14 tablas normalizadas + ACL JSONB) alineado a la Matriz de Conectividad CRUCERO MOUSE (E1 Banco, E5 Reservaciones, E9 Equipaje/Embarque y E10 Cabinas), con soporte grupal/familiar y cobro automático de upgrades."
-  },
-  "servers": [
-    {
-      "url": "/",
-      "description": "Servidor Activo (Render / Local)"
-    },
-    {
-      "url": "http://localhost:3000",
-      "description": "Servidor Local"
-    }
-  ],
-  "tags": [
-    {
-      "name": "Check-in (E11)",
-      "description": "Operaciones internas de nuestro microservicio (Neon, QR, pase de abordar)."
-    },
-    {
-      "name": "Reservaciones (E5)",
-      "description": "Recepción de reservas (RSV_VENDIDA) y confirmación de check-in (REGIS_CHK)."
-    },
-    {
-      "name": "Cabinas (E10)",
-      "description": "Consulta de disponibilidad (DISPONIBILIDAD_CABINAS), asignación y upgrade."
-    },
-    {
-      "name": "Equipaje y Embarque (E9)",
-      "description": "Envío de piezas sin kilos y recepción de estados (DATOS_PASAJERO)."
-    },
-    {
-      "name": "Banco y Check-out (E1)",
-      "description": "Cobros directos, cargos por upgrade/daños y cierre de cuenta (DATOS_TRANS)."
-    }
-  ],
-  "paths": {
-    "/api/check-in/reservations": {
-      "get": {
-        "summary": "Listar Reservaciones Registradas en PostgreSQL",
-        "description": "Consulta todas las reservaciones almacenadas en Neon junto con sus pasajeros, cabina asignada y estado de registro de check-in.",
-        "responses": {
-          "200": {
-            "description": "Lista de reservaciones obtenida correctamente",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "example": true
+    "openapi":  "3.0.0",
+    "info":  {
+                 "title":  "Crucero Mouse Check-In API",
+                 "version":  "1.5.0",
+                 "description":  "Microservicio de Check-in y Check-out (Equipo 11) respaldado por PostgreSQL en Neon (14 tablas normalizadas + ACL JSONB) alineado a la Matriz de Conectividad CRUCERO MOUSE (E1 Banco, E5 Reservaciones, E9 Equipaje/Embarque y E10 Cabinas), con soporte grupal/familiar y cobro automático de upgrades."
+             },
+    "servers":  [
+                    {
+                        "url":  "/",
+                        "description":  "Servidor Activo (Render / Local)"
                     },
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id_reservacion": {
-                            "type": "integer",
-                            "example": 1
-                          },
-                          "num_reservacion": {
-                            "type": "string",
-                            "example": "RSV-FAM-01"
-                          },
-                          "fecha_embarque": {
-                            "type": "string",
-                            "format": "date",
-                            "example": "2026-12-01"
-                          },
-                          "fecha_desembarque": {
-                            "type": "string",
-                            "format": "date",
-                            "example": "2026-12-08"
-                          },
-                          "estado_reservacion": {
-                            "type": "string",
-                            "example": "Vigente"
-                          },
-                          "id_pasajero": {
-                            "type": "integer",
-                            "example": 1
-                          },
-                          "nombre_completo": {
-                            "type": "string",
-                            "example": "Carlos Ruiz"
-                          },
-                          "num_cabina": {
-                            "type": "string",
-                            "example": "C-104"
-                          },
-                          "id_checkin": {
-                            "type": "integer",
-                            "nullable": true,
-                            "example": 101
-                          },
-                          "estado_checkin": {
-                            "type": "string",
-                            "nullable": true,
-                            "example": "En proceso"
-                          }
-                        }
-                      }
+                    {
+                        "url":  "http://localhost:3000",
+                        "description":  "Servidor Local"
                     }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Check-in (E11)"
-        ]
-      },
-      "post": {
-        "summary": "Recibir Reservación Externa (Interfaz 8 RSV_VENDIDA + ACL)",
-        "description": "Endpoint receptor para E5 Reservaciones. Acepta los 14 campos de la Matriz CRUCERO MOUSE, los 3 objetos de MongoDB (reservacion, cliente, viaje) o arreglos de pasajeros.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "Folio_reservacion": {
-                    "type": "string",
-                    "example": "RSV-FAM-01"
-                  },
-                  "Id_cliente": {
-                    "type": "string",
-                    "example": "CLI-1001"
-                  },
-                  "Id_cabina": {
-                    "type": "string",
-                    "example": "C-104"
-                  },
-                  "Id_evento/Id_tour": {
-                    "type": "string",
-                    "example": "TOUR-2026-01"
-                  },
-                  "Nombre_viaje": {
-                    "type": "string",
-                    "example": "Crucero Mouse Caribe"
-                  },
-                  "Fecha_salida": {
-                    "type": "string",
-                    "format": "date",
-                    "example": "2026-12-01"
-                  },
-                  "Fecha_regreso": {
-                    "type": "string",
-                    "format": "date",
-                    "example": "2026-12-08"
-                  },
-                  "Paquete": {
-                    "type": "string",
-                    "example": "Suite Oceanview"
-                  },
-                  "Num_huespedes": {
-                    "type": "integer",
-                    "example": 2
-                  },
-                  "Estatus": {
-                    "type": "string",
-                    "example": "Vigente"
-                  },
-                  "Total": {
-                    "type": "number",
-                    "example": 12500
-                  },
-                  "Fecha_emision": {
-                    "type": "string",
-                    "example": "2026-11-27"
-                  },
-                  "Num_tarj": {
-                    "type": "string",
-                    "example": "4532015112834242"
-                  },
-                  "pasajeros": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "nombre_completo": {
-                          "type": "string",
-                          "example": "Carlos Ruiz"
-                        },
-                        "fecha_nacimiento": {
-                          "type": "string",
-                          "format": "date",
-                          "example": "1988-04-12"
-                        },
-                        "telefono": {
-                          "type": "string",
-                          "example": "6621234567"
-                        },
-                        "correo": {
-                          "type": "string",
-                          "example": "carlos@correo.com"
-                        },
-                        "nacionalidad": {
-                          "type": "string",
-                          "example": "Mexicana"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "ReservaciÃ³n y pasajeros registrados en PostgreSQL"
-          },
-          "400": {
-            "description": "Falta identificador de reservaciÃ³n"
-          }
-        },
-        "tags": [
-          "Reservaciones (E5)"
-        ]
-      }
-    },
-    "/api/check-in/initiate": {
-      "post": {
-        "summary": "Iniciar Check-in (ST01)",
-        "description": "Valida que la reservaciÃ³n exista en PostgreSQL, verifica regla de adultos/menores y abre Registro_checkin y cuenta.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "groupCode": {
-                    "type": "string",
-                    "example": "RSV-FAM-01"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Check-in iniciado exitosamente"
-          },
-          "404": {
-            "description": "ReservaciÃ³n no encontrada"
-          },
-          "422": {
-            "description": "Menores sin adulto acompaÃ±ante"
-          }
-        },
-        "tags": [
-          "Check-in (E11)"
-        ]
-      }
-    },
-    "/api/check-in/confirm-reservation": {
-      "post": {
-        "summary": "Confirmar con Reservaciones (ST05)",
-        "description": "EnvÃ­a los datos validados al microservicio de Reservaciones para su Visto Bueno.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "checkInId": {
-                    "type": "integer",
-                    "example": 1
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "ReservaciÃ³n confirmada"
-          },
-          "400": {
-            "description": "Rechazado por Reservaciones"
-          }
-        },
-        "tags": [
-          "Reservaciones (E5)"
-        ]
-      }
-    },
-    "/api/check-in/pay": {
-      "post": {
-        "summary": "Procesar Pago de Check-in (ST04 · Interfaces 1 y 2 DATOS_TRANS/EDO_TRANS)",
-        "description": "Envía el cargo a E1 Banco (recuperando ultimos4_tarj e id_cliente_externo si se omiten) y registra en cargo, cobro, deposito y comprobante.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "checkInId",
-                  "amount"
                 ],
-                                "properties": {
-                  "checkInId": {
-                    "type": "integer",
-                    "example": 1
-                  },
-                  "nomCompleto": {
-                    "type": "string",
-                    "description": "Nombre del titular de la tarjeta (si se omite, se obtiene del Check-in en Neon)",
-                    "example": "Ana Lopez"
-                  },
-                  "amount": {
-                    "type": "number",
-                    "example": 250
-                  },
-                  "documentNumber": {
-                    "type": "string",
-                    "example": "4509111122223331"
-                  },
-                  "ctaDest": {
-                    "type": "string",
-                    "example": "CTA-0011"
-                  },
-                  "cvv": {
-                    "type": "string",
-                    "example": "123"
-                  }
-                }
-
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Pago procesado y comprobante emitido"
-          },
-          "402": {
-            "description": "Pago rechazado por Banco"
-          }
-        },
-        "tags": [
-          "Banco y Check-out (E1)"
-        ]
-      }
-    },
-    "/api/check-in/cabins": {
-      "get": {
-        "summary": "Listar Cabinas en Vivo (101 - 108 · Disponible / Ocupada / Mantenimiento)",
-        "description": "Consulta en tiempo real el catálogo de cabinas (101 a 108) desde Cabinas (Equipo 10) con fallback a PostgreSQL Neon.",
-        "responses": {
-          "200": {
-            "description": "Lista de cabinas con estado operativo en vivo"
-          }
-        },
-        "tags": [
-          "Cabinas (E10)"
-        ]
-      }
-    },
-    "/api/check-in/cabin": {
-      "post": {
-        "summary": "Asignar Cabina Normalizada (ST06 · Interfaz 7 DISPONIBILIDAD_CABINAS + Upgrade a Banco)",
-        "description": "Consulta disponibilidad en vivo a E10 Cabinas (números 101-108), asigna la cabina y si la categoría elegida supera el paquete contratado, dispara el cobro de upgrade a E1 Banco (DATOS_TRANS).",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "checkInId",
-                  "cabinId"
-                ],
-                "properties": {
-                  "checkInId": {
-                    "type": "integer",
-                    "example": 1
-                  },
-                  "cabinId": {
-                    "type": "string",
-                    "example": "104"
-                  },
-                  "forceUpgrade": {
-                    "type": "boolean",
-                    "example": false
-                  }
-                }
-              }
-            }
-          }
-        },
-
-        "responses": {
-          "200": {
-            "description": "Cabina asignada (y cobro de Upgrade enviado a Banco si aplica)"
-          },
-          "409": {
-            "description": "Cabina no disponible o en mantenimiento"
-          }
-        },
-        "tags": [
-          "Cabinas (E10)"
-        ]
-      }
-    },
-    "/api/check-in/luggage": {
-      "post": {
-        "summary": "Registrar Equipaje Pieza por Pieza (ST07 · Interfaz 10 DATOS_PASAJERO sin kilos a E9)",
-        "description": "Guarda el desglose pieza por pieza en Envio_equipaje.detalle_piezas (JSONB) y envía los 7 campos oficiales de DATOS_PASAJERO + detalle de piezas hacia E9 Equipaje/Embarque sin peso en kilos.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "checkInId",
-                  "bagCount"
-                ],
-                "properties": {
-                  "checkInId": {
-                    "type": "integer",
-                    "example": 1
-                  },
-                  "bagCount": {
-                    "type": "integer",
-                    "example": 2
-                  },
-                  "totalWeightKg": {
-                    "type": "number",
-                    "example": 0
-                  },
-                  "isVip": {
-                    "type": "boolean",
-                    "example": false
-                  },
-                  "pieces": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "tipo": {
-                          "type": "string",
-                          "example": "Documentada"
-                        },
-                        "descripcion": {
-                          "type": "string",
-                          "example": "Maleta rígida azul"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Equipaje registrado y notificado a E9 sin kilos"
-          }
-        },
-        "tags": [
-          "Equipaje y Embarque (E9)"
-        ]
-      }
-    },
-    "/api/check-in/emb-update": {
-      "post": {
-        "summary": "Recibir Actualización de Equipaje / Embarque (Evento EMB - CHK · Interfaz 10 DATOS_PASAJERO)",
-        "description": "Endpoint receptor para E9 (Control de Equipaje / Embarque). Actualiza estado_embarque, hora_recepcion_ext y payload_externo en Registro_checkin y Envio_equipaje.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "id_cabina": {
-                    "type": "string",
-                    "example": "C2S3"
-                  },
-                  "horaRecepcion": {
-                    "type": "string",
-                    "format": "date-time",
-                    "example": "2026-12-01T14:30:00Z"
-                  },
-                  "noReservacion": {
-                    "type": "string",
-                    "example": "RSV-FAM-01"
-                  },
-                  "nombreCompleto": {
-                    "type": "string",
-                    "example": "Carlos Ruiz"
-                  },
-                  "tipoEquipaje": {
-                    "type": "string",
-                    "example": "2 pieza(s): [Documentada] Maleta rígida azul"
-                  },
-                  "estado": {
-                    "type": "string",
-                    "example": "Entregado en Cabina"
-                  },
-                  "id_cliente": {
-                    "type": "string",
-                    "example": "CLI-1001"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Estado de embarque / equipaje actualizado en Neon"
-          },
-          "404": {
-            "description": "Registro de check-in no encontrado"
-          }
-        },
-        "tags": [
-          "Equipaje y Embarque (E9)"
-        ]
-      }
-    },
-    "/api/check-in/cabin-checkout-report": {
-      "post": {
-        "summary": "Recibir Reporte de Consumos y Daños desde Cabinas (E10 -> E11)",
-        "description": "Endpoint inbound para que el microservicio de Cabinas (Equipo 10) envíe el desglose de consumos y daños de la cabina (101-108) antes de liquidar el Check-out con Banco (Equipo 1).",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "numeroCabina": {
-                    "type": "string",
-                    "example": "104"
-                  },
-                  "idCabina": {
-                    "type": "integer",
-                    "example": 4
-                  },
-                  "checkInId": {
-                    "type": "integer",
-                    "example": 1
-                  },
-                  "noReservacion": {
-                    "type": "string",
-                    "example": "RSV-CM-104"
-                  },
-                  "encargado": {
-                    "type": "string",
-                    "example": "Inspección Cabinas E10"
-                  },
-                  "consumos": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "descripcion": {
-                          "type": "string",
-                          "example": "Minibar · Bebidas y snacks"
-                        },
-                        "monto": {
-                          "type": "number",
-                          "example": 320
-                        }
-                      }
-                    }
-                  },
-                  "danos": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "descripcion": {
-                          "type": "string",
-                          "example": "Toalla de playa extraviada"
-                        },
-                        "monto": {
-                          "type": "number",
-                          "example": 250
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Detalle de consumos y daños guardado en cuenta para Check-out"
-          },
-          "404": {
-            "description": "No se encontró Check-in activo para la cabina o reservación"
-          }
-        },
-        "tags": [
-          "Cabinas (E10)"
-        ]
-      }
-    },
-    "/api/check-in/{id}/account": {
-      "get": {
-        "summary": "Consultar Detalle de Cuenta, Consumos, Daños y Comprobante",
-        "description": "Devuelve los cargos pendientes reportados por Cabinas (E10), los cargos ya cobrados y los folios bancarios de un Check-in.",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "example": 1
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Detalle de cargos pendientes, pagados y reportes de cabina"
-          },
-          "404": {
-            "description": "Check-in no encontrado"
-          }
-        },
-        "tags": [
-          "Banco y Check-out (E1)"
-        ]
-      }
-    },
-    "/api/check-in/checkout": {
-      "post": {
-        "summary": "Procesar Check-out y Liquidación con Comprobante (ST08-ST12 · Cabinas + Banco DATOS_TRANS)",
-        "description": "Suma los consumos y daños reportados por E10 Cabinas, cobra el total a E1 Banco (DATOS_TRANS), libera la cabina y emite el comprobante oficial de liquidación.",
-
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "checkInId"
-                ],
-                "properties": {
-                  "checkInId": {
-                    "type": "integer",
-                    "example": 1
-                  },
-                  "documentNumber": {
-                    "type": "string",
-                    "example": "4532015112830366"
-                  },
-                  "ctaDest": {
-                    "type": "string",
-                    "example": "CLI-1001"
-                  },
-                  "cvv": {
-                    "type": "string",
-                    "example": "123"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Check-out completado y cuenta cerrada"
-          }
-        },
-        "tags": [
-          "Banco y Check-out (E1)"
-        ]
-      }
-    },
-    "/api/check-in/boarding-pass/{id}": {
-      "get": {
-        "summary": "Ver Pase de Abordar",
-        "description": "Muestra la vista HTML del pase de abordar del pasajero.",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "example": 1
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "HTML del pase de abordar"
-          }
-        },
-        "tags": [
-          "Check-in (E11)"
-        ]
-      }
-    },
-    "/api/check-in/{id}/qr": {
-      "get": {
-        "summary": "Obtener Pase QR (SU02) y Notificar a Embarque (CHK-EMB)",
-        "description": "Genera el cÃ³digo QR en Base64 que apunta al pase de abordar y envÃ­a el payload DATOS_PASAJERO al microservicio de Embarque configurado en BOARDING_URL.",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "example": 1
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "QR generado en Base64 y estado de sincronizaciÃ³n con Embarque"
-          }
-        },
-        "tags": [
-          "Check-in (E11)"
-        ]
-      }
-    }
-  },
-  "components": {
-    "schemas": {
-      "ErrorResponse": {
-        "type": "object",
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "example": false
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "example": "ERR_AGE_REQUIREMENT"
+    "tags":  [
+                 {
+                     "name":  "Check-in (E11)",
+                     "description":  "Operaciones internas de nuestro microservicio (Neon, QR, pase de abordar)."
+                 },
+                 {
+                     "name":  "Reservaciones (E5)",
+                     "description":  "Recepción de reservas (RSV_VENDIDA) y confirmación de check-in (REGIS_CHK)."
+                 },
+                 {
+                     "name":  "Cabinas (E10)",
+                     "description":  "Consulta de disponibilidad (DISPONIBILIDAD_CABINAS), asignación y upgrade."
+                 },
+                 {
+                     "name":  "Equipaje y Embarque (E9)",
+                     "description":  "Envío de piezas sin kilos y recepción de estados (DATOS_PASAJERO)."
+                 },
+                 {
+                     "name":  "Banco y Check-out (E1)",
+                     "description":  "Cobros directos, cargos por upgrade/daños y cierre de cuenta (DATOS_TRANS)."
+                 }
+             ],
+    "paths":  {
+                  "/api/check-in/reservations":  {
+                                                     "get":  {
+                                                                 "summary":  "Listar Reservaciones Registradas en PostgreSQL",
+                                                                 "description":  "Consulta todas las reservaciones almacenadas en Neon junto con sus pasajeros, cabina asignada y estado de registro de check-in.",
+                                                                 "responses":  {
+                                                                                   "200":  {
+                                                                                               "description":  "Lista de reservaciones obtenida correctamente",
+                                                                                               "content":  {
+                                                                                                               "application/json":  {
+                                                                                                                                        "schema":  {
+                                                                                                                                                       "type":  "object",
+                                                                                                                                                       "properties":  {
+                                                                                                                                                                          "success":  {
+                                                                                                                                                                                          "type":  "boolean",
+                                                                                                                                                                                          "example":  true
+                                                                                                                                                                                      },
+                                                                                                                                                                          "data":  {
+                                                                                                                                                                                       "type":  "array",
+                                                                                                                                                                                       "items":  {
+                                                                                                                                                                                                     "type":  "object",
+                                                                                                                                                                                                     "properties":  {
+                                                                                                                                                                                                                        "id_reservacion":  {
+                                                                                                                                                                                                                                               "type":  "integer",
+                                                                                                                                                                                                                                               "example":  1
+                                                                                                                                                                                                                                           },
+                                                                                                                                                                                                                        "num_reservacion":  {
+                                                                                                                                                                                                                                                "type":  "string",
+                                                                                                                                                                                                                                                "example":  "RSV-FAM-01"
+                                                                                                                                                                                                                                            },
+                                                                                                                                                                                                                        "fecha_embarque":  {
+                                                                                                                                                                                                                                               "type":  "string",
+                                                                                                                                                                                                                                               "format":  "date",
+                                                                                                                                                                                                                                               "example":  "2026-12-01"
+                                                                                                                                                                                                                                           },
+                                                                                                                                                                                                                        "fecha_desembarque":  {
+                                                                                                                                                                                                                                                  "type":  "string",
+                                                                                                                                                                                                                                                  "format":  "date",
+                                                                                                                                                                                                                                                  "example":  "2026-12-08"
+                                                                                                                                                                                                                                              },
+                                                                                                                                                                                                                        "estado_reservacion":  {
+                                                                                                                                                                                                                                                   "type":  "string",
+                                                                                                                                                                                                                                                   "example":  "Vigente"
+                                                                                                                                                                                                                                               },
+                                                                                                                                                                                                                        "id_pasajero":  {
+                                                                                                                                                                                                                                            "type":  "integer",
+                                                                                                                                                                                                                                            "example":  1
+                                                                                                                                                                                                                                        },
+                                                                                                                                                                                                                        "nombre_completo":  {
+                                                                                                                                                                                                                                                "type":  "string",
+                                                                                                                                                                                                                                                "example":  "Carlos Ruiz"
+                                                                                                                                                                                                                                            },
+                                                                                                                                                                                                                        "num_cabina":  {
+                                                                                                                                                                                                                                           "type":  "string",
+                                                                                                                                                                                                                                           "example":  "C-104"
+                                                                                                                                                                                                                                       },
+                                                                                                                                                                                                                        "id_checkin":  {
+                                                                                                                                                                                                                                           "type":  "integer",
+                                                                                                                                                                                                                                           "nullable":  true,
+                                                                                                                                                                                                                                           "example":  101
+                                                                                                                                                                                                                                       },
+                                                                                                                                                                                                                        "estado_checkin":  {
+                                                                                                                                                                                                                                               "type":  "string",
+                                                                                                                                                                                                                                               "nullable":  true,
+                                                                                                                                                                                                                                               "example":  "En proceso"
+                                                                                                                                                                                                                                           }
+                                                                                                                                                                                                                    }
+                                                                                                                                                                                                 }
+                                                                                                                                                                                   }
+                                                                                                                                                                      }
+                                                                                                                                                   }
+                                                                                                                                    }
+                                                                                                           }
+                                                                                           }
+                                                                               },
+                                                                 "tags":  [
+                                                                              "Check-in (E11)"
+                                                                          ]
+                                                             },
+                                                     "post":  {
+                                                                  "summary":  "Recibir Reservación Externa (Interfaz 8 RSV_VENDIDA + ACL)",
+                                                                  "description":  "Endpoint receptor para E5 Reservaciones. Acepta los 14 campos de la Matriz CRUCERO MOUSE, los 3 objetos de MongoDB (reservacion, cliente, viaje) o arreglos de pasajeros.",
+                                                                  "requestBody":  {
+                                                                                      "required":  true,
+                                                                                      "content":  {
+                                                                                                      "application/json":  {
+                                                                                                                               "schema":  {
+                                                                                                                                              "type":  "object",
+                                                                                                                                              "properties":  {
+                                                                                                                                                                 "Folio_reservacion":  {
+                                                                                                                                                                                           "type":  "string",
+                                                                                                                                                                                           "example":  "RSV-FAM-01"
+                                                                                                                                                                                       },
+                                                                                                                                                                 "Id_cliente":  {
+                                                                                                                                                                                    "type":  "string",
+                                                                                                                                                                                    "example":  "CLI-1001"
+                                                                                                                                                                                },
+                                                                                                                                                                 "Id_cabina":  {
+                                                                                                                                                                                   "type":  "string",
+                                                                                                                                                                                   "example":  "C-104"
+                                                                                                                                                                               },
+                                                                                                                                                                 "Id_evento/Id_tour":  {
+                                                                                                                                                                                           "type":  "string",
+                                                                                                                                                                                           "example":  "TOUR-2026-01"
+                                                                                                                                                                                       },
+                                                                                                                                                                 "Nombre_viaje":  {
+                                                                                                                                                                                      "type":  "string",
+                                                                                                                                                                                      "example":  "Crucero Mouse Caribe"
+                                                                                                                                                                                  },
+                                                                                                                                                                 "Fecha_salida":  {
+                                                                                                                                                                                      "type":  "string",
+                                                                                                                                                                                      "format":  "date",
+                                                                                                                                                                                      "example":  "2026-12-01"
+                                                                                                                                                                                  },
+                                                                                                                                                                 "Fecha_regreso":  {
+                                                                                                                                                                                       "type":  "string",
+                                                                                                                                                                                       "format":  "date",
+                                                                                                                                                                                       "example":  "2026-12-08"
+                                                                                                                                                                                   },
+                                                                                                                                                                 "Paquete":  {
+                                                                                                                                                                                 "type":  "string",
+                                                                                                                                                                                 "example":  "Suite Oceanview"
+                                                                                                                                                                             },
+                                                                                                                                                                 "Num_huespedes":  {
+                                                                                                                                                                                       "type":  "integer",
+                                                                                                                                                                                       "example":  2
+                                                                                                                                                                                   },
+                                                                                                                                                                 "Estatus":  {
+                                                                                                                                                                                 "type":  "string",
+                                                                                                                                                                                 "example":  "Vigente"
+                                                                                                                                                                             },
+                                                                                                                                                                 "Total":  {
+                                                                                                                                                                               "type":  "number",
+                                                                                                                                                                               "example":  12500
+                                                                                                                                                                           },
+                                                                                                                                                                 "Fecha_emision":  {
+                                                                                                                                                                                       "type":  "string",
+                                                                                                                                                                                       "example":  "2026-11-27"
+                                                                                                                                                                                   },
+                                                                                                                                                                 "Num_tarj":  {
+                                                                                                                                                                                  "type":  "string",
+                                                                                                                                                                                  "example":  "4532015112834242"
+                                                                                                                                                                              },
+                                                                                                                                                                 "pasajeros":  {
+                                                                                                                                                                                   "type":  "array",
+                                                                                                                                                                                   "items":  {
+                                                                                                                                                                                                 "type":  "object",
+                                                                                                                                                                                                 "properties":  {
+                                                                                                                                                                                                                    "nombre_completo":  {
+                                                                                                                                                                                                                                            "type":  "string",
+                                                                                                                                                                                                                                            "example":  "Carlos Ruiz"
+                                                                                                                                                                                                                                        },
+                                                                                                                                                                                                                    "fecha_nacimiento":  {
+                                                                                                                                                                                                                                             "type":  "string",
+                                                                                                                                                                                                                                             "format":  "date",
+                                                                                                                                                                                                                                             "example":  "1988-04-12"
+                                                                                                                                                                                                                                         },
+                                                                                                                                                                                                                    "telefono":  {
+                                                                                                                                                                                                                                     "type":  "string",
+                                                                                                                                                                                                                                     "example":  "6621234567"
+                                                                                                                                                                                                                                 },
+                                                                                                                                                                                                                    "correo":  {
+                                                                                                                                                                                                                                   "type":  "string",
+                                                                                                                                                                                                                                   "example":  "carlos@correo.com"
+                                                                                                                                                                                                                               },
+                                                                                                                                                                                                                    "nacionalidad":  {
+                                                                                                                                                                                                                                         "type":  "string",
+                                                                                                                                                                                                                                         "example":  "Mexicana"
+                                                                                                                                                                                                                                     }
+                                                                                                                                                                                                                }
+                                                                                                                                                                                             }
+                                                                                                                                                                               }
+                                                                                                                                                             }
+                                                                                                                                          }
+                                                                                                                           }
+                                                                                                  }
+                                                                                  },
+                                                                  "responses":  {
+                                                                                    "201":  {
+                                                                                                "description":  "ReservaciÃ³n y pasajeros registrados en PostgreSQL"
+                                                                                            },
+                                                                                    "400":  {
+                                                                                                "description":  "Falta identificador de reservaciÃ³n"
+                                                                                            }
+                                                                                },
+                                                                  "tags":  [
+                                                                               "Reservaciones (E5)"
+                                                                           ]
+                                                              }
+                                                 },
+                  "/api/check-in/initiate":  {
+                                                 "post":  {
+                                                              "summary":  "Iniciar Check-in (ST01)",
+                                                              "description":  "Valida que la reservaciÃ³n exista en PostgreSQL, verifica regla de adultos/menores y abre Registro_checkin y cuenta.",
+                                                              "requestBody":  {
+                                                                                  "required":  true,
+                                                                                  "content":  {
+                                                                                                  "application/json":  {
+                                                                                                                           "schema":  {
+                                                                                                                                          "type":  "object",
+                                                                                                                                          "properties":  {
+                                                                                                                                                             "groupCode":  {
+                                                                                                                                                                               "type":  "string",
+                                                                                                                                                                               "example":  "RSV-FAM-01"
+                                                                                                                                                                           }
+                                                                                                                                                         }
+                                                                                                                                      }
+                                                                                                                       }
+                                                                                              }
+                                                                              },
+                                                              "responses":  {
+                                                                                "201":  {
+                                                                                            "description":  "Check-in iniciado exitosamente"
+                                                                                        },
+                                                                                "404":  {
+                                                                                            "description":  "ReservaciÃ³n no encontrada"
+                                                                                        },
+                                                                                "422":  {
+                                                                                            "description":  "Menores sin adulto acompaÃ±ante"
+                                                                                        }
+                                                                            },
+                                                              "tags":  [
+                                                                           "Check-in (E11)"
+                                                                       ]
+                                                          }
+                                             },
+                  "/api/check-in/confirm-reservation":  {
+                                                            "post":  {
+                                                                         "summary":  "Confirmar con Reservaciones (ST05)",
+                                                                         "description":  "EnvÃ­a los datos validados al microservicio de Reservaciones para su Visto Bueno.",
+                                                                         "requestBody":  {
+                                                                                             "required":  true,
+                                                                                             "content":  {
+                                                                                                             "application/json":  {
+                                                                                                                                      "schema":  {
+                                                                                                                                                     "type":  "object",
+                                                                                                                                                     "properties":  {
+                                                                                                                                                                        "checkInId":  {
+                                                                                                                                                                                          "type":  "integer",
+                                                                                                                                                                                          "example":  1
+                                                                                                                                                                                      }
+                                                                                                                                                                    }
+                                                                                                                                                 }
+                                                                                                                                  }
+                                                                                                         }
+                                                                                         },
+                                                                         "responses":  {
+                                                                                           "200":  {
+                                                                                                       "description":  "ReservaciÃ³n confirmada"
+                                                                                                   },
+                                                                                           "400":  {
+                                                                                                       "description":  "Rechazado por Reservaciones"
+                                                                                                   }
+                                                                                       },
+                                                                         "tags":  [
+                                                                                      "Reservaciones (E5)"
+                                                                                  ]
+                                                                     }
+                                                        },
+                  "/api/check-in/pay":  {
+                                            "post":  {
+                                                         "summary":  "Procesar Pago de Check-in (ST04 · Interfaces 1 y 2 DATOS_TRANS/EDO_TRANS)",
+                                                         "description":  "Envía el cargo a E1 Banco (recuperando ultimos4_tarj e id_cliente_externo si se omiten) y registra en cargo, cobro, deposito y comprobante.",
+                                                         "requestBody":  {
+                                                                             "required":  true,
+                                                                             "content":  {
+                                                                                             "application/json":  {
+                                                                                                                      "schema":  {
+                                                                                                                                     "type":  "object",
+                                                                                                                                     "required":  [
+                                                                                                                                                      "checkInId",
+                                                                                                                                                      "amount"
+                                                                                                                                                  ],
+                                                                                                                                     "properties":  {
+                                                                                                                                                        "checkInId":  {
+                                                                                                                                                                          "type":  "integer",
+                                                                                                                                                                          "example":  1
+                                                                                                                                                                      },
+                                                                                                                                                        "nomCompleto":  {
+                                                                                                                                                                            "type":  "string",
+                                                                                                                                                                            "description":  "Nombre del titular de la tarjeta (si se omite, se obtiene del Check-in en Neon)",
+                                                                                                                                                                            "example":  "Ana Lopez"
+                                                                                                                                                                        },
+                                                                                                                                                        "amount":  {
+                                                                                                                                                                       "type":  "number",
+                                                                                                                                                                       "example":  250
+                                                                                                                                                                   },
+                                                                                                                                                        "documentNumber":  {
+                                                                                                                                                                               "type":  "string",
+                                                                                                                                                                               "example":  "4509111122223331"
+                                                                                                                                                                           },
+                                                                                                                                                        "ctaDest":  {
+                                                                                                                                                                        "type":  "string",
+                                                                                                                                                                        "example":  "CTA-0011"
+                                                                                                                                                                    },
+                                                                                                                                                        "cvv":  {
+                                                                                                                                                                    "type":  "string",
+                                                                                                                                                                    "example":  "123"
+                                                                                                                                                                }
+                                                                                                                                                    }
+                                                                                                                                 }
+                                                                                                                  }
+                                                                                         }
+                                                                         },
+                                                         "responses":  {
+                                                                           "200":  {
+                                                                                       "description":  "Pago procesado y comprobante emitido"
+                                                                                   },
+                                                                           "402":  {
+                                                                                       "description":  "Pago rechazado por Banco"
+                                                                                   }
+                                                                       },
+                                                         "tags":  [
+                                                                      "Banco y Check-out (E1)"
+                                                                  ]
+                                                     }
+                                        },
+                  "/api/check-in/cabins":  {
+                                               "get":  {
+                                                           "summary":  "Listar Cabinas en Vivo (101 - 108 · Disponible / Ocupada / Mantenimiento)",
+                                                           "description":  "Consulta en tiempo real el catálogo de cabinas (101 a 108) desde Cabinas (Equipo 10) con fallback a PostgreSQL Neon.",
+                                                           "responses":  {
+                                                                             "200":  {
+                                                                                         "description":  "Lista de cabinas con estado operativo en vivo"
+                                                                                     }
+                                                                         },
+                                                           "tags":  [
+                                                                        "Cabinas (E10)"
+                                                                    ]
+                                                       }
+                                           },
+                  "/api/check-in/cabin":  {
+                                              "post":  {
+                                                           "summary":  "Asignar Cabina Normalizada (ST06 · Interfaz 7 DISPONIBILIDAD_CABINAS + Upgrade a Banco)",
+                                                           "description":  "Consulta disponibilidad en vivo a E10 Cabinas (números 101-108), asigna la cabina y si la categoría elegida supera el paquete contratado, dispara el cobro de upgrade a E1 Banco (DATOS_TRANS).",
+                                                           "requestBody":  {
+                                                                               "required":  true,
+                                                                               "content":  {
+                                                                                               "application/json":  {
+                                                                                                                        "schema":  {
+                                                                                                                                       "type":  "object",
+                                                                                                                                       "required":  [
+                                                                                                                                                        "checkInId",
+                                                                                                                                                        "cabinId"
+                                                                                                                                                    ],
+                                                                                                                                       "properties":  {
+                                                                                                                                                          "checkInId":  {
+                                                                                                                                                                            "type":  "integer",
+                                                                                                                                                                            "example":  1
+                                                                                                                                                                        },
+                                                                                                                                                          "cabinId":  {
+                                                                                                                                                                          "type":  "string",
+                                                                                                                                                                          "example":  "104"
+                                                                                                                                                                      },
+                                                                                                                                                          "forceUpgrade":  {
+                                                                                                                                                                               "type":  "boolean",
+                                                                                                                                                                               "example":  false
+                                                                                                                                                                           }
+                                                                                                                                                      }
+                                                                                                                                   }
+                                                                                                                    }
+                                                                                           }
+                                                                           },
+                                                           "responses":  {
+                                                                             "200":  {
+                                                                                         "description":  "Cabina asignada (y cobro de Upgrade enviado a Banco si aplica)"
+                                                                                     },
+                                                                             "409":  {
+                                                                                         "description":  "Cabina no disponible o en mantenimiento"
+                                                                                     }
+                                                                         },
+                                                           "tags":  [
+                                                                        "Cabinas (E10)"
+                                                                    ]
+                                                       }
+                                          },
+                  "/api/check-in/luggage":  {
+                                                "post":  {
+                                                             "summary":  "Registrar Equipaje Pieza por Pieza (ST07 · Interfaz 10 DATOS_PASAJERO sin kilos a E9)",
+                                                             "description":  "Guarda el desglose pieza por pieza en Envio_equipaje.detalle_piezas (JSONB) y envía los 7 campos oficiales de DATOS_PASAJERO + detalle de piezas hacia E9 Equipaje/Embarque sin peso en kilos.",
+                                                             "requestBody":  {
+                                                                                 "required":  true,
+                                                                                 "content":  {
+                                                                                                 "application/json":  {
+                                                                                                                          "schema":  {
+                                                                                                                                         "type":  "object",
+                                                                                                                                         "required":  [
+                                                                                                                                                          "checkInId",
+                                                                                                                                                          "bagCount"
+                                                                                                                                                      ],
+                                                                                                                                         "properties":  {
+                                                                                                                                                            "checkInId":  {
+                                                                                                                                                                              "type":  "integer",
+                                                                                                                                                                              "example":  1
+                                                                                                                                                                          },
+                                                                                                                                                            "bagCount":  {
+                                                                                                                                                                             "type":  "integer",
+                                                                                                                                                                             "example":  2
+                                                                                                                                                                         },
+                                                                                                                                                            "totalWeightKg":  {
+                                                                                                                                                                                  "type":  "number",
+                                                                                                                                                                                  "example":  0
+                                                                                                                                                                              },
+                                                                                                                                                            "isVip":  {
+                                                                                                                                                                          "type":  "boolean",
+                                                                                                                                                                          "example":  false
+                                                                                                                                                                      },
+                                                                                                                                                            "pieces":  {
+                                                                                                                                                                           "type":  "array",
+                                                                                                                                                                           "items":  {
+                                                                                                                                                                                         "type":  "object",
+                                                                                                                                                                                         "properties":  {
+                                                                                                                                                                                                            "tipo":  {
+                                                                                                                                                                                                                         "type":  "string",
+                                                                                                                                                                                                                         "example":  "Documentada"
+                                                                                                                                                                                                                     },
+                                                                                                                                                                                                            "descripcion":  {
+                                                                                                                                                                                                                                "type":  "string",
+                                                                                                                                                                                                                                "example":  "Maleta rígida azul"
+                                                                                                                                                                                                                            }
+                                                                                                                                                                                                        }
+                                                                                                                                                                                     }
+                                                                                                                                                                       }
+                                                                                                                                                        }
+                                                                                                                                     }
+                                                                                                                      }
+                                                                                             }
+                                                                             },
+                                                             "responses":  {
+                                                                               "200":  {
+                                                                                           "description":  "Equipaje registrado y notificado a E9 sin kilos"
+                                                                                       }
+                                                                           },
+                                                             "tags":  [
+                                                                          "Equipaje y Embarque (E9)"
+                                                                      ]
+                                                         }
+                                            },
+                  "/api/check-in/emb-update":  {
+                                                   "post":  {
+                                                                "summary":  "Recibir Actualización de Equipaje / Embarque (Evento EMB - CHK · Interfaz 10 DATOS_PASAJERO)",
+                                                                "description":  "Endpoint receptor para E9 (Control de Equipaje / Embarque). Actualiza estado_embarque, hora_recepcion_ext y payload_externo en Registro_checkin y Envio_equipaje.",
+                                                                "requestBody":  {
+                                                                                    "required":  true,
+                                                                                    "content":  {
+                                                                                                    "application/json":  {
+                                                                                                                             "schema":  {
+                                                                                                                                            "type":  "object",
+                                                                                                                                            "properties":  {
+                                                                                                                                                               "id_cabina":  {
+                                                                                                                                                                                 "type":  "string",
+                                                                                                                                                                                 "example":  "C2S3"
+                                                                                                                                                                             },
+                                                                                                                                                               "horaRecepcion":  {
+                                                                                                                                                                                     "type":  "string",
+                                                                                                                                                                                     "format":  "date-time",
+                                                                                                                                                                                     "example":  "2026-12-01T14:30:00Z"
+                                                                                                                                                                                 },
+                                                                                                                                                               "noReservacion":  {
+                                                                                                                                                                                     "type":  "string",
+                                                                                                                                                                                     "example":  "RSV-FAM-01"
+                                                                                                                                                                                 },
+                                                                                                                                                               "nombreCompleto":  {
+                                                                                                                                                                                      "type":  "string",
+                                                                                                                                                                                      "example":  "Carlos Ruiz"
+                                                                                                                                                                                  },
+                                                                                                                                                               "tipoEquipaje":  {
+                                                                                                                                                                                    "type":  "string",
+                                                                                                                                                                                    "example":  "2 pieza(s): [Documentada] Maleta rígida azul"
+                                                                                                                                                                                },
+                                                                                                                                                               "estado":  {
+                                                                                                                                                                              "type":  "string",
+                                                                                                                                                                              "example":  "Entregado en Cabina"
+                                                                                                                                                                          },
+                                                                                                                                                               "id_cliente":  {
+                                                                                                                                                                                  "type":  "string",
+                                                                                                                                                                                  "example":  "CLI-1001"
+                                                                                                                                                                              }
+                                                                                                                                                           }
+                                                                                                                                        }
+                                                                                                                         }
+                                                                                                }
+                                                                                },
+                                                                "responses":  {
+                                                                                  "200":  {
+                                                                                              "description":  "Estado de embarque / equipaje actualizado en Neon"
+                                                                                          },
+                                                                                  "404":  {
+                                                                                              "description":  "Registro de check-in no encontrado"
+                                                                                          }
+                                                                              },
+                                                                "tags":  [
+                                                                             "Equipaje y Embarque (E9)"
+                                                                         ]
+                                                            }
+                                               },
+                  "/api/check-in/cabin-checkout-report":  {
+                                                              "post":  {
+                                                                           "summary":  "Recibir Reporte de Consumos y Daños desde Cabinas (E10 -\u003e E11)",
+                                                                           "description":  "Endpoint inbound para que el microservicio de Cabinas (Equipo 10) envíe el desglose de consumos y daños de la cabina (101-108) antes de liquidar el Check-out con Banco (Equipo 1).",
+                                                                           "requestBody":  {
+                                                                                               "required":  true,
+                                                                                               "content":  {
+                                                                                                               "application/json":  {
+                                                                                                                                        "schema":  {
+                                                                                                                                                       "type":  "object",
+                                                                                                                                                       "properties":  {
+                                                                                                                                                                          "numeroCabina":  {
+                                                                                                                                                                                               "type":  "string",
+                                                                                                                                                                                               "example":  "104"
+                                                                                                                                                                                           },
+                                                                                                                                                                          "idCabina":  {
+                                                                                                                                                                                           "type":  "integer",
+                                                                                                                                                                                           "example":  4
+                                                                                                                                                                                       },
+                                                                                                                                                                          "checkInId":  {
+                                                                                                                                                                                            "type":  "integer",
+                                                                                                                                                                                            "example":  1
+                                                                                                                                                                                        },
+                                                                                                                                                                          "noReservacion":  {
+                                                                                                                                                                                                "type":  "string",
+                                                                                                                                                                                                "example":  "RSV-CM-104"
+                                                                                                                                                                                            },
+                                                                                                                                                                          "encargado":  {
+                                                                                                                                                                                            "type":  "string",
+                                                                                                                                                                                            "example":  "Inspección Cabinas E10"
+                                                                                                                                                                                        },
+                                                                                                                                                                          "consumos":  {
+                                                                                                                                                                                           "type":  "array",
+                                                                                                                                                                                           "items":  {
+                                                                                                                                                                                                         "type":  "object",
+                                                                                                                                                                                                         "properties":  {
+                                                                                                                                                                                                                            "descripcion":  {
+                                                                                                                                                                                                                                                "type":  "string",
+                                                                                                                                                                                                                                                "example":  "Minibar · Bebidas y snacks"
+                                                                                                                                                                                                                                            },
+                                                                                                                                                                                                                            "monto":  {
+                                                                                                                                                                                                                                          "type":  "number",
+                                                                                                                                                                                                                                          "example":  320
+                                                                                                                                                                                                                                      }
+                                                                                                                                                                                                                        }
+                                                                                                                                                                                                     }
+                                                                                                                                                                                       },
+                                                                                                                                                                          "danos":  {
+                                                                                                                                                                                        "type":  "array",
+                                                                                                                                                                                        "items":  {
+                                                                                                                                                                                                      "type":  "object",
+                                                                                                                                                                                                      "properties":  {
+                                                                                                                                                                                                                         "descripcion":  {
+                                                                                                                                                                                                                                             "type":  "string",
+                                                                                                                                                                                                                                             "example":  "Toalla de playa extraviada"
+                                                                                                                                                                                                                                         },
+                                                                                                                                                                                                                         "monto":  {
+                                                                                                                                                                                                                                       "type":  "number",
+                                                                                                                                                                                                                                       "example":  250
+                                                                                                                                                                                                                                   }
+                                                                                                                                                                                                                     }
+                                                                                                                                                                                                  }
+                                                                                                                                                                                    }
+                                                                                                                                                                      }
+                                                                                                                                                   }
+                                                                                                                                    }
+                                                                                                           }
+                                                                                           },
+                                                                           "responses":  {
+                                                                                             "201":  {
+                                                                                                         "description":  "Detalle de consumos y daños guardado en cuenta para Check-out"
+                                                                                                     },
+                                                                                             "404":  {
+                                                                                                         "description":  "No se encontró Check-in activo para la cabina o reservación"
+                                                                                                     }
+                                                                                         },
+                                                                           "tags":  [
+                                                                                        "Cabinas (E10)"
+                                                                                    ]
+                                                                       },
+                                                              "get":  {
+                                                                          "summary":  "Consultar Reportes de Consumos y Daños de Cabinas (E10)",
+                                                                          "description":  "Consulta los reportes de consumos y daños recibidos en PostgreSQL (Neon) y los reportes en vivo desde Cabinas (Equipo 10).",
+                                                                          "parameters":  [
+                                                                                             {
+                                                                                                 "description":  "Filtrar por número de cabina (101-108)",
+                                                                                                 "name":  "numeroCabina",
+                                                                                                 "in":  "query",
+                                                                                                 "schema":  {
+                                                                                                                "type":  "string",
+                                                                                                                "example":  "103"
+                                                                                                            },
+                                                                                                 "required":  false
+                                                                                             },
+                                                                                             {
+                                                                                                 "description":  "Filtrar por folio de reservación",
+                                                                                                 "name":  "noReservacion",
+                                                                                                 "in":  "query",
+                                                                                                 "schema":  {
+                                                                                                                "type":  "string",
+                                                                                                                "example":  "RES-CM-201"
+                                                                                                            },
+                                                                                                 "required":  false
+                                                                                             },
+                                                                                             {
+                                                                                                 "description":  "Filtrar por ID de Check-in",
+                                                                                                 "name":  "checkInId",
+                                                                                                 "in":  "query",
+                                                                                                 "schema":  {
+                                                                                                                "type":  "integer",
+                                                                                                                "example":  1
+                                                                                                            },
+                                                                                                 "required":  false
+                                                                                             }
+                                                                                         ],
+                                                                          "tags":  [
+                                                                                       "Cabinas (E10)"
+                                                                                   ],
+                                                                          "responses":  {
+                                                                                            "200":  {
+                                                                                                        "description":  "Listado de reportes locales y externos de Cabinas E10"
+                                                                                                    }
+                                                                                        }
+                                                                      }
+                                                          },
+                  "/api/check-in/{id}/account":  {
+                                                     "get":  {
+                                                                 "summary":  "Consultar Detalle de Cuenta, Consumos, Daños y Comprobante",
+                                                                 "description":  "Devuelve los cargos pendientes reportados por Cabinas (E10), los cargos ya cobrados y los folios bancarios de un Check-in.",
+                                                                 "parameters":  [
+                                                                                    {
+                                                                                        "name":  "id",
+                                                                                        "in":  "path",
+                                                                                        "required":  true,
+                                                                                        "schema":  {
+                                                                                                       "type":  "integer",
+                                                                                                       "example":  1
+                                                                                                   }
+                                                                                    }
+                                                                                ],
+                                                                 "responses":  {
+                                                                                   "200":  {
+                                                                                               "description":  "Detalle de cargos pendientes, pagados y reportes de cabina"
+                                                                                           },
+                                                                                   "404":  {
+                                                                                               "description":  "Check-in no encontrado"
+                                                                                           }
+                                                                               },
+                                                                 "tags":  [
+                                                                              "Banco y Check-out (E1)"
+                                                                          ]
+                                                             }
+                                                 },
+                  "/api/check-in/checkout":  {
+                                                 "post":  {
+                                                              "summary":  "Procesar Check-out y Liquidación con Comprobante (ST08-ST12 · Cabinas + Banco DATOS_TRANS)",
+                                                              "description":  "Suma los consumos y daños reportados por E10 Cabinas, cobra el total a E1 Banco (DATOS_TRANS), libera la cabina y emite el comprobante oficial de liquidación.",
+                                                              "requestBody":  {
+                                                                                  "required":  true,
+                                                                                  "content":  {
+                                                                                                  "application/json":  {
+                                                                                                                           "schema":  {
+                                                                                                                                          "type":  "object",
+                                                                                                                                          "required":  [
+                                                                                                                                                           "checkInId"
+                                                                                                                                                       ],
+                                                                                                                                          "properties":  {
+                                                                                                                                                             "checkInId":  {
+                                                                                                                                                                               "type":  "integer",
+                                                                                                                                                                               "example":  1
+                                                                                                                                                                           },
+                                                                                                                                                             "documentNumber":  {
+                                                                                                                                                                                    "type":  "string",
+                                                                                                                                                                                    "example":  "4532015112830366"
+                                                                                                                                                                                },
+                                                                                                                                                             "ctaDest":  {
+                                                                                                                                                                             "type":  "string",
+                                                                                                                                                                             "example":  "CLI-1001"
+                                                                                                                                                                         },
+                                                                                                                                                             "cvv":  {
+                                                                                                                                                                         "type":  "string",
+                                                                                                                                                                         "example":  "123"
+                                                                                                                                                                     }
+                                                                                                                                                         }
+                                                                                                                                      }
+                                                                                                                       }
+                                                                                              }
+                                                                              },
+                                                              "responses":  {
+                                                                                "200":  {
+                                                                                            "description":  "Check-out completado y cuenta cerrada"
+                                                                                        }
+                                                                            },
+                                                              "tags":  [
+                                                                           "Banco y Check-out (E1)"
+                                                                       ]
+                                                          }
+                                             },
+                  "/api/check-in/boarding-pass/{id}":  {
+                                                           "get":  {
+                                                                       "summary":  "Ver Pase de Abordar",
+                                                                       "description":  "Muestra la vista HTML del pase de abordar del pasajero.",
+                                                                       "parameters":  [
+                                                                                          {
+                                                                                              "name":  "id",
+                                                                                              "in":  "path",
+                                                                                              "required":  true,
+                                                                                              "schema":  {
+                                                                                                             "type":  "integer",
+                                                                                                             "example":  1
+                                                                                                         }
+                                                                                          }
+                                                                                      ],
+                                                                       "responses":  {
+                                                                                         "200":  {
+                                                                                                     "description":  "HTML del pase de abordar"
+                                                                                                 }
+                                                                                     },
+                                                                       "tags":  [
+                                                                                    "Check-in (E11)"
+                                                                                ]
+                                                                   }
+                                                       },
+                  "/api/check-in/{id}/qr":  {
+                                                "get":  {
+                                                            "summary":  "Obtener Pase QR (SU02) y Notificar a Embarque (CHK-EMB)",
+                                                            "description":  "Genera el cÃ³digo QR en Base64 que apunta al pase de abordar y envÃ­a el payload DATOS_PASAJERO al microservicio de Embarque configurado en BOARDING_URL.",
+                                                            "parameters":  [
+                                                                               {
+                                                                                   "name":  "id",
+                                                                                   "in":  "path",
+                                                                                   "required":  true,
+                                                                                   "schema":  {
+                                                                                                  "type":  "integer",
+                                                                                                  "example":  1
+                                                                                              }
+                                                                               }
+                                                                           ],
+                                                            "responses":  {
+                                                                              "200":  {
+                                                                                          "description":  "QR generado en Base64 y estado de sincronizaciÃ³n con Embarque"
+                                                                                      }
+                                                                          },
+                                                            "tags":  [
+                                                                         "Check-in (E11)"
+                                                                     ]
+                                                        }
+                                            }
               },
-              "message": {
-                "type": "string",
-                "example": "Minors require at least one adult."
-              }
-            }
-          }
-        }
-      }
-    }
-  }
+    "components":  {
+                       "schemas":  {
+                                       "ErrorResponse":  {
+                                                             "type":  "object",
+                                                             "properties":  {
+                                                                                "success":  {
+                                                                                                "type":  "boolean",
+                                                                                                "example":  false
+                                                                                            },
+                                                                                "error":  {
+                                                                                              "type":  "object",
+                                                                                              "properties":  {
+                                                                                                                 "code":  {
+                                                                                                                              "type":  "string",
+                                                                                                                              "example":  "ERR_AGE_REQUIREMENT"
+                                                                                                                          },
+                                                                                                                 "message":  {
+                                                                                                                                 "type":  "string",
+                                                                                                                                 "example":  "Minors require at least one adult."
+                                                                                                                             }
+                                                                                                             }
+                                                                                          }
+                                                                            }
+                                                         }
+                                   }
+                   }
 }

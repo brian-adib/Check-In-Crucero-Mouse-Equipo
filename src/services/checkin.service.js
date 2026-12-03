@@ -1277,6 +1277,55 @@ export const receiveCabinCheckoutReport = async (rawBody) => {
   }
 };
 
+export const getCabinCheckoutReports = async (query = {}) => {
+  const numCabina = query.numeroCabina || query.num_cabina ? normalizeCabinNumber(query.numeroCabina || query.num_cabina) : '';
+  const noReservacion = String(query.noReservacion || query.folioReservacion || '').trim().toUpperCase();
+  const checkInId = Number(query.checkInId || 0);
+
+  const localRes = await pool.query(
+    `SELECT re.id_report_estado, re.id_registro AS check_in_id, c.num_cabina,
+            r.num_reservacion, p.nombre_completo AS pasajero, re.encargado,
+            re.existen_danos, re.descripcion, re.payload_externo
+     FROM reporte_estado re
+     JOIN Registro_checkin rc ON re.id_registro = rc.id_registro
+     JOIN Reservacion r ON rc.id_reservacion = r.id_reservacion
+     JOIN Pasajero p ON r.id_pasajero = p.id_pasajero
+     LEFT JOIN Cabina c ON COALESCE(re.id_cabina, rc.id_cabina) = c.id_cabina
+     WHERE ($1 = 0 OR re.id_registro = $1)
+       AND ($2 = '' OR c.num_cabina = $2)
+       AND ($3 = '' OR r.num_reservacion = $3 OR r.codigo_grupo = $3)
+     ORDER BY re.id_report_estado DESC
+     LIMIT 30`,
+    [checkInId, numCabina, noReservacion]
+  );
+
+  let externos = [];
+  const targetUrl = (process.env.CABIN_AVAILABILITY_URL || CABIN_AVAILABILITY_URL).trim();
+  if (targetUrl && !targetUrl.includes('localhost')) {
+    try {
+      const apiV1Root = targetUrl.replace(/\/+$/, '').replace(/\/cabinas$/i, '');
+      const extResp = await fetchExternalService(`${apiV1Root}/reportes-checkout`);
+      const list = Array.isArray(extResp) ? extResp : Array.isArray(extResp?.data) ? extResp.data : [];
+      externos = list.filter((it) => {
+        const cabItem = normalizeCabinNumber(it.numeroCabina || it.num_cabina || it.cabina || it.id_cabina || '');
+        const folItem = String(it.folioReservacion || it.noReservacion || it.num_reservacion || '').toUpperCase();
+        if (numCabina && cabItem !== numCabina) return false;
+        if (noReservacion && folItem !== noReservacion) return false;
+        return true;
+      });
+    } catch (err) {
+      console.warn(`[GET REPORTES CHECKOUT CABINAS] No se pudo consultar /reportes-checkout (${err.message})`);
+    }
+  }
+
+  return {
+    total_locales: localRes.rows.length,
+    total_externos_e10: externos.length,
+    reportes_locales: localRes.rows,
+    reportes_cabinas_e10: externos,
+  };
+};
+
 export const getCheckInAccountDetail = async (checkInId) => {
   const idRegistro = Number(checkInId) || 0;
   const regRes = await pool.query(

@@ -10,6 +10,7 @@ import {
   checkout,
   embUpdate,
   cabinCheckoutReport,
+  listCabinCheckoutReports,
   accountDetail,
   listCabins,
   integrationsStatus,
@@ -53,6 +54,7 @@ router.post('/pay', pay);
 router.post('/cabin', cabin);
 router.post('/luggage', luggage);
 router.post('/emb-update', embUpdate);
+router.get('/cabin-checkout-report', listCabinCheckoutReports);
 router.post('/cabin-checkout-report', cabinCheckoutReport);
 router.post('/checkout', checkout);
 router.get('/cabins', listCabins);

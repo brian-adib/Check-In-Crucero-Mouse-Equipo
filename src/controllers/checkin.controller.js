@@ -123,6 +123,15 @@ export const embUpdate = async (req, res, next) => {
   }
 };
 
+export const listCabinCheckoutReports = async (req, res, next) => {
+  try {
+    const result = await checkinService.getCabinCheckoutReports(req.query);
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const cabinCheckoutReport = async (req, res, next) => {
   try {
     const result = await checkinService.receiveCabinCheckoutReport(req.body);
