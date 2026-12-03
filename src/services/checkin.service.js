@@ -1154,10 +1154,18 @@ export const registerLuggage = async (data) => {
 
 // 7.B RECEPTOR INBOUND DE CONSUMOS Y DAÑOS DESDE CABINAS (E10 -> E11)
 export const receiveCabinCheckoutReport = async (rawBody) => {
-  const numCabina = normalizeCabinNumber(
-    rawBody.num_cabina || rawBody.numeroCabina || rawBody.cabina || rawBody.id_cabina || ''
-  );
-  const noReservacion = String(rawBody.noReservacion || rawBody.num_reservacion || '').trim().toUpperCase();
+  const rawCab = String(
+    rawBody.num_cabina || rawBody.numeroCabina || rawBody.cabina || rawBody.id_cabina || rawBody.idCabina || ''
+  ).trim();
+  const digits = rawCab.replace(/\D/g, '');
+  const nCab = Number(digits);
+  const numCabina = nCab >= 1 && nCab <= 8 ? String(100 + nCab) : normalizeCabinNumber(rawCab);
+
+  const noReservacion = String(
+    rawBody.noReservacion || rawBody.num_reservacion || rawBody.folioReservacion || rawBody.folio || ''
+  )
+    .trim()
+    .toUpperCase();
   const checkInIdParam = Number(rawBody.checkInId || rawBody.id_registro || 0);
   const encargado = String(rawBody.encargado || 'Equipo 10 · Cabinas').slice(0, 100);
 
@@ -1188,19 +1196,20 @@ export const receiveCabinCheckoutReport = async (rawBody) => {
      LEFT JOIN Cabina c ON COALESCE(rc.id_cabina, r.id_cabina) = c.id_cabina
      WHERE ($1 > 0 AND rc.id_registro = $1)
         OR ($2 <> '' AND (r.num_reservacion = $2 OR r.codigo_grupo = $2))
-        OR ($3 <> '' AND c.num_cabina = $3 AND rc.estado = 'En proceso')
+        OR ($3 <> '' AND c.num_cabina = $3 AND rc.estado IN ('En proceso', 'Pendiente'))
+        OR ($3 <> '' AND c.num_cabina = $3)
      ORDER BY
        CASE
          WHEN $1 > 0 AND rc.id_registro = $1 THEN 0
          WHEN $2 <> '' AND r.num_reservacion = $2 THEN 1
          WHEN $2 <> '' AND r.codigo_grupo = $2 THEN 2
-         ELSE 3
+         WHEN $3 <> '' AND c.num_cabina = $3 AND rc.estado = 'En proceso' THEN 3
+         ELSE 4
        END,
        rc.id_registro DESC
      LIMIT 1`,
     [checkInIdParam, noReservacion, numCabina]
   );
-
 
   if (regRes.rows.length === 0) {
     const e = new Error('No se encontró un Check-in activo para la cabina o reservación indicada');
@@ -1268,11 +1277,10 @@ export const receiveCabinCheckoutReport = async (rawBody) => {
   }
 };
 
-// 7.C DETALLE DE CUENTA, CONSUMOS, DAÑOS Y COMPROBANTES DE UN CHECK-IN
 export const getCheckInAccountDetail = async (checkInId) => {
   const idRegistro = Number(checkInId) || 0;
   const regRes = await pool.query(
-    `SELECT rc.id_registro, rc.estado AS estado_checkin, r.num_reservacion, r.paquete, r.ultimos4_tarj,
+    `SELECT rc.id_registro, rc.estado AS estado_checkin, r.num_reservacion, r.codigo_grupo, r.paquete, r.ultimos4_tarj,
             p.nombre_completo, p.id_cliente_externo, c.num_cabina, c.categoria_tipo,
             cta.id_cuenta, cta.estado AS estado_cuenta, cta.fecha_cierre
      FROM Registro_checkin rc
@@ -1291,6 +1299,49 @@ export const getCheckInAccountDetail = async (checkInId) => {
   }
 
   const info = regRes.rows[0];
+  const existingCargos = info.id_cuenta
+    ? await pool.query('SELECT COUNT(*)::int AS total FROM cargo WHERE id_cuenta = $1', [info.id_cuenta])
+    : { rows: [{ total: 0 }] };
+
+  if (existingCargos.rows[0].total === 0 && (info.num_cabina || info.num_reservacion)) {
+    const targetUrl = (process.env.CABIN_AVAILABILITY_URL || CABIN_AVAILABILITY_URL).trim();
+    if (targetUrl && !targetUrl.includes('localhost')) {
+      try {
+        const apiV1Root = targetUrl.replace(/\/+$/, '').replace(/\/cabinas$/i, '');
+        const params = new URLSearchParams();
+        if (info.num_cabina) params.set('numeroCabina', info.num_cabina);
+        if (info.num_reservacion) params.set('folioReservacion', info.num_reservacion);
+
+        const extReport = await fetchExternalService(`${apiV1Root}/checkout?${params.toString()}`);
+        const repData = extReport?.data || extReport;
+        const tieneItems =
+          (Array.isArray(repData?.consumos) && repData.consumos.length > 0) ||
+          (Array.isArray(repData?.danos) && repData.danos.length > 0);
+
+        if (repData && tieneItems) {
+          await receiveCabinCheckoutReport({
+            ...repData,
+            checkInId: idRegistro,
+            numeroCabina: info.num_cabina,
+            noReservacion: info.num_reservacion,
+          });
+        }
+      } catch (err) {
+        console.warn(`[PULL CHECKOUT CABINAS] Sin reporte externo pendiente en Cabinas (${err.message}).`);
+      }
+    }
+  }
+
+  const ctaUpdated = await pool.query(
+    'SELECT id_cuenta, estado AS estado_cuenta, fecha_cierre FROM cuenta WHERE id_registro = $1 LIMIT 1',
+    [idRegistro]
+  );
+  if (ctaUpdated.rows[0]) {
+    info.id_cuenta = ctaUpdated.rows[0].id_cuenta;
+    info.estado_cuenta = ctaUpdated.rows[0].estado_cuenta;
+    info.fecha_cierre = ctaUpdated.rows[0].fecha_cierre;
+  }
+
   const cargosRes = info.id_cuenta
     ? await pool.query(
         `SELECT cg.id_cargo, cg.id_report_estado, cg.descripcion, cg.monto,
