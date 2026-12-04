@@ -1543,6 +1543,13 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
   const manualList = Array.isArray(extraCharges) ? extraCharges : [];
   const manualTotal = manualList.reduce((acc, it) => acc + Number(it?.monto || 0), 0);
 
+  // Sincronizar automáticamente cualquier reporte pendiente en Cabinas E10 antes de calcular el cobro total
+  try {
+    await getCheckInAccountDetail(idRegistro);
+  } catch (syncErr) {
+    console.warn(`[CHECKOUT SYNC] Aviso al sincronizar cuenta previa: ${syncErr.message}`);
+  }
+
   const preCargosRes = await pool.query(
     `SELECT cg.id_cargo, cg.descripcion, cg.monto
      FROM cargo cg
