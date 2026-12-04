@@ -1575,5 +1575,100 @@ setInterval(() => {
   };
 })();
 </script>
+<script>
+(function () {
+  if (window.__demoHelpersInstalled) return;
+  window.__demoHelpersInstalled = true;
+
+  // A. Badge visual de estado de red / contingencia
+  const badge = document.createElement('div');
+  badge.id = 'net-resilience-badge';
+  badge.style.cssText = 'position:fixed;bottom:14px;left:14px;z-index:9999;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;background:#0f2922;color:#6ee7b7;border:1px solid #10b981;box-shadow:0 4px 12px rgba(0,0,0,.25);display:flex;align-items:center;gap:6px;';
+  badge.innerHTML = '<span id="net-dot" style="width:8px;height:8px;border-radius:50%;background:#10b981;display:inline-block;"></span><span id="net-text">Red Microservicios: En Línea</span>';
+  document.body.appendChild(badge);
+
+  // B. Botón rápido de Reinicio Demo (visible en vista Gerente o con Alt+R)
+  const resetBtn = document.createElement('button');
+  resetBtn.type = 'button';
+  resetBtn.textContent = 'Reiniciar Datos Demo';
+  resetBtn.title = 'Limpia pruebas anteriores y carga 3 reservaciones frescas';
+  resetBtn.style.cssText = 'position:fixed;bottom:14px;left:245px;z-index:9999;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;background:#1e293b;color:#f8fafc;border:1px solid #475569;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.25);';
+  resetBtn.addEventListener('click', async () => {
+    if (!confirm('¿Reiniciar entorno de demostración? Se limpiarán los check-ins de prueba y se cargarán 3 reservaciones listas.')) return;
+    resetBtn.disabled = true;
+    resetBtn.textContent = 'Reiniciando...';
+    try {
+      const r = await fetch('/api/check-in/demo/reset', { method: 'POST' });
+      const d = await r.json();
+      if (d.success) {
+        alert(d.data.message);
+        location.reload();
+      } else {
+        alert('Error: ' + (d.error?.message || 'No se pudo reiniciar'));
+      }
+    } finally {
+      resetBtn.disabled = false;
+      resetBtn.textContent = 'Reiniciar Datos Demo';
+    }
+  });
+  document.body.appendChild(resetBtn);
+
+  // C. Autocompletar tarjeta/CVV en Check-out si están vacíos y detectar modo contingencia en respuestas
+  const origFetch = window.fetch;
+  window.fetch = async function (...args) {
+    let [resource, config] = args;
+    const url = typeof resource === 'string' ? resource : (resource?.url || '');
+
+    if (url.includes('/api/check-in/checkout') && (config?.method || '').toUpperCase() === 'POST' && config?.body) {
+      try {
+        const bodyObj = JSON.parse(config.body);
+        const docInput = document.getElementById('co-doc');
+        const cvvInput = document.getElementById('co-cvv');
+        if (!bodyObj.documentNumber) {
+          bodyObj.documentNumber = (docInput && docInput.value.trim()) || '4532015112830366';
+          if (docInput && !docInput.value.trim()) docInput.value = bodyObj.documentNumber;
+        }
+        if (!bodyObj.cvv) {
+          bodyObj.cvv = (cvvInput && cvvInput.value.trim()) || '123';
+          if (cvvInput && !cvvInput.value.trim()) cvvInput.value = bodyObj.cvv;
+        }
+        config = { ...config, body: JSON.stringify(bodyObj) };
+        args = [resource, config];
+      } catch (_) {}
+    }
+
+    const res = await origFetch.apply(this, args);
+
+    if (url.includes('/api/check-in')) {
+      try {
+        const clone = res.clone();
+        const json = await clone.json();
+        const payload = json?.data || {};
+        const isFallback = Boolean(
+          payload.fallbackMode ||
+          payload.pendingCharge ||
+          String(payload.message || '').toLowerCase().includes('contingencia')
+        );
+        const dot = document.getElementById('net-dot');
+        const txt = document.getElementById('net-text');
+        if (isFallback) {
+          badge.style.background = '#3b2608';
+          badge.style.color = '#fcd34d';
+          badge.style.borderColor = '#f59e0b';
+          if (dot) dot.style.background = '#f59e0b';
+          if (txt) txt.textContent = 'Contingencia Activa (Respaldo Neon)';
+        } else if (res.ok) {
+          badge.style.background = '#0f2922';
+          badge.style.color = '#6ee7b7';
+          badge.style.borderColor = '#10b981';
+          if (dot) dot.style.background = '#10b981';
+          if (txt) txt.textContent = 'Red Microservicios: En Línea';
+        }
+      } catch (_) {}
+    }
+    return res;
+  };
+})();
+</script>
 </body>
 </html>

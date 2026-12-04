@@ -227,3 +227,13 @@ export const boardingPass = async (req, res, next) => {
   }
 };
 
+
+
+export const demoReset = async (_req, res, next) => {
+  try {
+    const result = await checkinService.resetDemoState();
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};

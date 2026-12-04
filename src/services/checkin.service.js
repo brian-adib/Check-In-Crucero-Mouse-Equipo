@@ -1876,3 +1876,57 @@ export const checkIntegrationsStatus = async () => {
     services: { banco, equipaje, cabinas, reservaciones },
   };
 };
+
+
+export const resetDemoState = async () => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`
+      TRUNCATE TABLE deposito, cobro, cargo, reporte_estado, equipaje, pase_abordar, Registro_checkin, Reservacion, Pasajero
+      RESTART IDENTITY CASCADE
+    `);
+    await client.query(`UPDATE Cabina SET estado = 'Disponible' WHERE num_cabina <> '104'`);
+    await client.query(`UPDATE Cabina SET estado = 'Mantenimiento' WHERE num_cabina = '104'`);
+
+    const demos = [
+      {
+        res: 'RES-DEMO-01', cli: 'CLI-9001', nom: 'Carlos Mendoza Silva', nac: 'Mexicana',
+        doc: 'INE-44109821', cab: '101', cat: 'Estándar', paq: 'Estándar', pax: 1, tot: 6500, tarj: '4812'
+      },
+      {
+        res: 'RES-DEMO-02', cli: 'CLI-9002', nom: 'Valeria Soto Duarte', nac: 'Mexicana',
+        doc: 'INE-77320194', cab: '102', cat: 'Estándar', paq: 'Estándar', pax: 2, tot: 8900, tarj: '9034'
+      },
+      {
+        res: 'RES-DEMO-03', cli: 'CLI-9003', nom: 'Andrés Herrera López', nac: 'Mexicana',
+        doc: 'PAS-55019283', cab: '107', cat: 'Suite', paq: 'VIP', pax: 2, tot: 15400, tarj: '3371'
+      }
+    ];
+
+    for (const d of demos) {
+      const pRes = await client.query(
+        `INSERT INTO Pasajero (id_cliente_externo, nombre_completo, nacionalidad, identificacion)
+         VALUES ($1, $2, $3, $4) RETURNING id_pasajero`,
+        [d.cli, d.nom, d.nac, d.doc]
+      );
+      const cabRes = await client.query(`SELECT id_cabina FROM Cabina WHERE num_cabina = $1 LIMIT 1`, [d.cab]);
+      await client.query(
+        `INSERT INTO Reservacion (num_reservacion, id_pasajero, id_cabina, paquete, num_huespedes, fecha_embarque, fecha_desembarque, total, ultimos4_tarj, estado_reserva)
+         VALUES ($1, $2, $3, $4, $5, CURRENT_DATE + 1, CURRENT_DATE + 6, $6, $7, 'Confirmada')`,
+        [d.res, pRes.rows[0].id_pasajero, cabRes.rows[0]?.id_cabina || null, d.paq, d.pax, d.tot, d.tarj]
+      );
+    }
+
+    await client.query('COMMIT');
+    return {
+      message: 'Entorno de demostración reiniciado: cabinas liberadas y 3 reservaciones limpias creadas.',
+      reservaciones: demos.map((d) => ({ noReservacion: d.res, pasajero: d.nom, cabina: d.cab, paquete: d.paq })),
+    };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+};

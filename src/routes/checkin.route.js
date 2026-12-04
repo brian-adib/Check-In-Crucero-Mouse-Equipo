@@ -10,6 +10,7 @@ import {
   checkout,
   embUpdate,
   cabinCheckoutReport,
+  demoReset,
   listCabinCheckoutReports,
   accountDetail,
   listCabins,
@@ -65,5 +66,7 @@ router.get('/boarding-pass/:id', boardingPass);
 
 router.get('/:id/qr', qr);
 
+
+router.post('/demo/reset', demoReset);
 
 export default router;
