@@ -1253,7 +1253,49 @@ function exportarDetalleCuentaPDF() {
         <div class="tot">Saldo Pendiente a Cobrar: $${Number(d.totalPendiente || 0).toFixed(2)} MXN</div>
       </div>
       <script>window.print();<\/script>
-    </body>
+    <script>
+(function () {
+  if (window.__antiDoubleClickShield) return;
+  window.__antiDoubleClickShield = true;
+  let pendingMutations = 0;
+  const origFetch = window.fetch;
+  function toggleButtons(lock) {
+    document.querySelectorAll('button').forEach((btn) => {
+      if (lock) {
+        if (!btn.disabled) {
+          btn.dataset.shieldLocked = '1';
+          btn.disabled = true;
+          btn.style.opacity = '0.65';
+          btn.style.cursor = 'wait';
+        }
+      } else if (btn.dataset.shieldLocked === '1') {
+        delete btn.dataset.shieldLocked;
+        btn.disabled = false;
+        btn.style.opacity = '';
+        btn.style.cursor = '';
+      }
+    });
+  }
+  window.fetch = async function (...args) {
+    const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+    const method = (args[1]?.method || 'GET').toUpperCase();
+    const isApiMutation = url.includes('/api/') && method !== 'GET';
+    if (isApiMutation) {
+      pendingMutations++;
+      toggleButtons(true);
+    }
+    try {
+      return await origFetch.apply(this, args);
+    } finally {
+      if (isApiMutation) {
+        pendingMutations = Math.max(0, pendingMutations - 1);
+        if (pendingMutations === 0) toggleButtons(false);
+      }
+    }
+  };
+})();
+</script>
+</body>
     </html>
   `);
   w.document.close();
@@ -1305,7 +1347,49 @@ function imprimirComprobanteCheckout() {
         <div class="tot">TOTAL COBRADO: $${Number(r.totalCobrado || 0).toFixed(2)} MXN</div>
       </div>
       <script>window.print();<\/script>
-    </body>
+    <script>
+(function () {
+  if (window.__antiDoubleClickShield) return;
+  window.__antiDoubleClickShield = true;
+  let pendingMutations = 0;
+  const origFetch = window.fetch;
+  function toggleButtons(lock) {
+    document.querySelectorAll('button').forEach((btn) => {
+      if (lock) {
+        if (!btn.disabled) {
+          btn.dataset.shieldLocked = '1';
+          btn.disabled = true;
+          btn.style.opacity = '0.65';
+          btn.style.cursor = 'wait';
+        }
+      } else if (btn.dataset.shieldLocked === '1') {
+        delete btn.dataset.shieldLocked;
+        btn.disabled = false;
+        btn.style.opacity = '';
+        btn.style.cursor = '';
+      }
+    });
+  }
+  window.fetch = async function (...args) {
+    const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+    const method = (args[1]?.method || 'GET').toUpperCase();
+    const isApiMutation = url.includes('/api/') && method !== 'GET';
+    if (isApiMutation) {
+      pendingMutations++;
+      toggleButtons(true);
+    }
+    try {
+      return await origFetch.apply(this, args);
+    } finally {
+      if (isApiMutation) {
+        pendingMutations = Math.max(0, pendingMutations - 1);
+        if (pendingMutations === 0) toggleButtons(false);
+      }
+    }
+  };
+})();
+</script>
+</body>
     </html>
   `);
   w.document.close();
@@ -1439,7 +1523,49 @@ function generarFR011() {
       </table>
       <div class="firma">(11) Firma del pasajero</div>
       <script>window.print();<\/script>
-    </body>
+    <script>
+(function () {
+  if (window.__antiDoubleClickShield) return;
+  window.__antiDoubleClickShield = true;
+  let pendingMutations = 0;
+  const origFetch = window.fetch;
+  function toggleButtons(lock) {
+    document.querySelectorAll('button').forEach((btn) => {
+      if (lock) {
+        if (!btn.disabled) {
+          btn.dataset.shieldLocked = '1';
+          btn.disabled = true;
+          btn.style.opacity = '0.65';
+          btn.style.cursor = 'wait';
+        }
+      } else if (btn.dataset.shieldLocked === '1') {
+        delete btn.dataset.shieldLocked;
+        btn.disabled = false;
+        btn.style.opacity = '';
+        btn.style.cursor = '';
+      }
+    });
+  }
+  window.fetch = async function (...args) {
+    const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+    const method = (args[1]?.method || 'GET').toUpperCase();
+    const isApiMutation = url.includes('/api/') && method !== 'GET';
+    if (isApiMutation) {
+      pendingMutations++;
+      toggleButtons(true);
+    }
+    try {
+      return await origFetch.apply(this, args);
+    } finally {
+      if (isApiMutation) {
+        pendingMutations = Math.max(0, pendingMutations - 1);
+        if (pendingMutations === 0) toggleButtons(false);
+      }
+    }
+  };
+})();
+</script>
+</body>
     </html>
   `);
   ventana.document.close();
@@ -1481,5 +1607,47 @@ setInterval(() => {
 }, 1000);
 </script>
 
+<script>
+(function () {
+  if (window.__antiDoubleClickShield) return;
+  window.__antiDoubleClickShield = true;
+  let pendingMutations = 0;
+  const origFetch = window.fetch;
+  function toggleButtons(lock) {
+    document.querySelectorAll('button').forEach((btn) => {
+      if (lock) {
+        if (!btn.disabled) {
+          btn.dataset.shieldLocked = '1';
+          btn.disabled = true;
+          btn.style.opacity = '0.65';
+          btn.style.cursor = 'wait';
+        }
+      } else if (btn.dataset.shieldLocked === '1') {
+        delete btn.dataset.shieldLocked;
+        btn.disabled = false;
+        btn.style.opacity = '';
+        btn.style.cursor = '';
+      }
+    });
+  }
+  window.fetch = async function (...args) {
+    const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+    const method = (args[1]?.method || 'GET').toUpperCase();
+    const isApiMutation = url.includes('/api/') && method !== 'GET';
+    if (isApiMutation) {
+      pendingMutations++;
+      toggleButtons(true);
+    }
+    try {
+      return await origFetch.apply(this, args);
+    } finally {
+      if (isApiMutation) {
+        pendingMutations = Math.max(0, pendingMutations - 1);
+        if (pendingMutations === 0) toggleButtons(false);
+      }
+    }
+  };
+})();
+</script>
 </body>
 </html>

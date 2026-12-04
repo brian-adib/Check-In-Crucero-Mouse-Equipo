@@ -8,7 +8,13 @@ const isProduction = env.NODE_ENV === 'production' || !env.DATABASE_URL.includes
 export const pool = new Pool({
   connectionString: env.DATABASE_URL,
   ssl: isProduction ? { rejectUnauthorized: false } : false,
+  max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 15000,
 });
 
-// Helper compatible para ejecutar consultas SQL en PostgreSQL
+pool.on('error', (err) => {
+  console.error('[PG POOL GUARD] Error en cliente inactivo de Neon:', err.message);
+});
+
 export const query = (text, params) => pool.query(text, params);
