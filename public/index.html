@@ -1523,5 +1523,57 @@ setInterval(() => {
   };
 })();
 </script>
+<script>
+(function () {
+  if (window.__realtimeSyncInstalled) return;
+  window.__realtimeSyncInstalled = true;
+
+  let syncRunning = false;
+
+  async function refreshActiveViews() {
+    if (document.hidden || syncRunning) return;
+    // No interrumpir si el usuario está escribiendo dentro de un input
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+    syncRunning = true;
+    try {
+      if (typeof cargarDashboard === 'function') await cargarDashboard();
+      if (typeof loadReservations === 'function') await loadReservations();
+      if (typeof cargarCabinas === 'function') await cargarCabinas();
+      if (typeof loadCabins === 'function') await loadCabins();
+      if (typeof cargarMetricas === 'function') await cargarMetricas();
+
+      // Si hay un Check-in seleccionado en Check-out, refrescar su estado de cuenta en vivo
+      const coInput = document.getElementById('co-checkin-id');
+      if (coInput && coInput.value.trim() && typeof consultarEstadoCuenta === 'function') {
+        const coSection = coInput.closest('section, div[id*="checkout"], .tab-content');
+        if (!coSection || !coSection.classList.contains('hidden')) {
+          await consultarEstadoCuenta(true);
+        }
+      }
+    } catch (_) {
+      // Silencioso en segundo plano
+    } finally {
+      syncRunning = false;
+    }
+  }
+
+  // 1. Actualización automática cada 8 segundos mientras la pestaña esté visible
+  setInterval(refreshActiveViews, 8000);
+
+  // 2. Refresco inmediato 600ms después de completar cualquier operación POST/PUT/DELETE
+  const prevFetch = window.fetch;
+  window.fetch = async function (...args) {
+    const res = await prevFetch.apply(this, args);
+    const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+    const method = (args[1]?.method || 'GET').toUpperCase();
+    if (url.includes('/api/') && method !== 'GET' && res.ok) {
+      setTimeout(refreshActiveViews, 600);
+    }
+    return res;
+  };
+})();
+</script>
 </body>
 </html>
