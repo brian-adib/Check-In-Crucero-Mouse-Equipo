@@ -1894,22 +1894,34 @@ export const resetDemoState = async () => {
     await client.query(`UPDATE Cabina SET estado = 'Disponible' WHERE num_cabina <> '104'`);
     await client.query(`UPDATE Cabina SET estado = 'Mantenimiento' WHERE num_cabina = '104'`);
 
-    const demos = [
+    const reservaciones = [
       {
-        res: 'RES-CM-201', cli: 'CLI-1041', nom: 'Carlos Mendoza Silva', nac: 'Mexicana',
-        doc: 'INE-44109821', cab: '101', cat: 'Estándar', paq: 'Estándar', pax: 1, tot: 6500, tarj: '4812'
+        res: 'RES-CM-201',
+        cli: 'CLI-1041',
+        nom: 'Carlos Mendoza Silva',
+        nac: 'Mexicana',
+        doc: 'INE-44109821',
+        cab: '101',
+        paq: 'Estándar',
+        pax: 1,
+        tot: 6500,
+        tarj: '4812',
       },
       {
-        res: 'RES-CM-202', cli: 'CLI-1042', nom: 'Valeria Soto Duarte', nac: 'Mexicana',
-        doc: 'INE-77320194', cab: '102', cat: 'Estándar', paq: 'Estándar', pax: 2, tot: 8900, tarj: '9034'
+        res: 'RES-CM-202',
+        cli: 'CLI-1042',
+        nom: 'Valeria Soto Duarte',
+        nac: 'Mexicana',
+        doc: 'INE-77320194',
+        cab: '102',
+        paq: 'Estándar',
+        pax: 2,
+        tot: 11800,
+        tarj: '9034',
       },
-      {
-        res: 'RES-CM-203', cli: 'CLI-1043', nom: 'Andrés Herrera López', nac: 'Mexicana',
-        doc: 'PAS-55019283', cab: '107', cat: 'Suite', paq: 'VIP', pax: 2, tot: 15400, tarj: '3371'
-      }
     ];
 
-    for (const d of demos) {
+    for (const d of reservaciones) {
       const pRes = await client.query(
         `INSERT INTO Pasajero (id_cliente_externo, nombre_completo, nacionalidad, identificacion)
          VALUES ($1, $2, $3, $4) RETURNING id_pasajero`,
@@ -1925,8 +1937,14 @@ export const resetDemoState = async () => {
 
     await client.query('COMMIT');
     return {
-      message: 'Base operativa sincronizada: cabinas disponibles y 3 reservaciones confirmadas cargadas.',
-      reservaciones: demos.map((d) => ({ noReservacion: d.res, pasajero: d.nom, cabina: d.cab, paquete: d.paq })),
+      message: 'Base de datos limpiada en cascada y cargada con 2 reservaciones (1 individual y 1 en pareja).',
+      reservaciones: reservaciones.map((d) => ({
+        noReservacion: d.res,
+        pasajero: d.nom,
+        cabina: d.cab,
+        huespedes: d.pax,
+        paquete: d.paq,
+      })),
     };
   } catch (err) {
     await client.query('ROLLBACK');
