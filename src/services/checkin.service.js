@@ -1931,7 +1931,7 @@ export const resetDemoState = async () => {
       await client.query(
         `INSERT INTO Reservacion (num_reservacion, id_pasajero, id_cabina, paquete, num_huespedes, fecha_embarque, fecha_desembarque, total, ultimos4_tarj, estado_reserva)
          VALUES ($1, $2, $3, $4, $5, CURRENT_DATE + 1, CURRENT_DATE + 6, $6, $7, 'Confirmada')`,
-        [d.res, pRes.rows[0].id_pasajero, cabRes.rows[0]?.id_cabina || null, d.paq, d.pax, d.tot, d.tarj]
+        [d.res, pRes.rows[0].id_pasajero, null, d.paq, d.pax, d.tot, d.tarj]
       );
     }
 
@@ -1941,7 +1941,7 @@ export const resetDemoState = async () => {
       reservaciones: reservaciones.map((d) => ({
         noReservacion: d.res,
         pasajero: d.nom,
-        cabina: d.cab,
+        cabina: null,
         huespedes: d.pax,
         paquete: d.paq,
       })),
