@@ -1882,10 +1882,15 @@ export const resetDemoState = async () => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query(`
-      TRUNCATE TABLE deposito, cobro, cargo, reporte_estado, equipaje, pase_abordar, Registro_checkin, Reservacion, Pasajero
-      RESTART IDENTITY CASCADE
+    const tablesRes = await client.query(`
+      SELECT tablename FROM pg_tables
+      WHERE schemaname = 'public'
+        AND LOWER(tablename) NOT IN ('cabina', 'tipo_cabina', 'paquete', 'catalogo_estado', 'schema_migrations')
     `);
+    if (tablesRes.rows.length > 0) {
+      const tableList = tablesRes.rows.map((r) => `"${r.tablename}"`).join(', ');
+      await client.query(`TRUNCATE TABLE ${tableList} RESTART IDENTITY CASCADE`);
+    }
     await client.query(`UPDATE Cabina SET estado = 'Disponible' WHERE num_cabina <> '104'`);
     await client.query(`UPDATE Cabina SET estado = 'Mantenimiento' WHERE num_cabina = '104'`);
 
