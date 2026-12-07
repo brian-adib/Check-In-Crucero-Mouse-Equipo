@@ -1894,57 +1894,66 @@ export const resetDemoState = async () => {
     await client.query(`UPDATE Cabina SET estado = 'Disponible' WHERE num_cabina <> '104'`);
     await client.query(`UPDATE Cabina SET estado = 'Mantenimiento' WHERE num_cabina = '104'`);
 
-    const reservaciones = [
-      {
-        res: 'RES-201',
-        cli: 'CLI-101',
-        nom: 'Carlos Mendoza Silva',
-        nac: 'Mexicana',
-        doc: 'INE441098',
-        cab: '101',
-        paq: 'Estandar',
-        pax: 1,
-        tot: 6500,
-        tarj: '4812',
-      },
-      {
-        res: 'RES-202',
-        cli: 'CLI-102',
-        nom: 'Valeria Soto Duarte',
-        nac: 'Mexicana',
-        doc: 'INE773201',
-        cab: '102',
-        paq: 'Estandar',
-        pax: 2,
-        tot: 11800,
-        tarj: '9034',
-      },
-    ];
+    // 1) Reservación individual (1 pasajero, sin cabina asignada aún)
+    const p1 = await client.query(
+      `INSERT INTO Pasajero (nombre_completo, fecha_nacimiento, telefono, correo, nacionalidad, id_cliente_externo, identificacion, domicilio, parentesco)
+       VALUES ('Carlos Mendoza Silva', '1988-05-14', '6621001122', 'carlos.mendoza@correo.mx', 'Mexicana', 'CLI-101', 'INE441098', 'Hermosillo, Son.', 'Titular')
+       RETURNING id_pasajero`
+    );
+    await client.query(
+      `INSERT INTO Reservacion (
+         num_reservacion, id_pasajero, id_cabina, fecha_embarque, fecha_desembarque, estado,
+         nombre_viaje, puerto_salida, paquete, num_huespedes, total, fecha_emision, ultimos4_tarj, codigo_grupo, es_titular
+       )
+       VALUES (
+         'RES-201', $1, NULL, CURRENT_DATE + 1, CURRENT_DATE + 6, 'Vigente',
+         'Mar de Cortes', 'Guaymas', 'Estandar', 1, 6500, CURRENT_TIMESTAMP, '4812', 'RES-201', true
+       )`,
+      [p1.rows[0].id_pasajero]
+    );
 
-    for (const d of reservaciones) {
-      const pRes = await client.query(
-        `INSERT INTO Pasajero (id_cliente_externo, nombre_completo, nacionalidad, identificacion)
-         VALUES ($1, $2, $3, $4) RETURNING id_pasajero`,
-        [d.cli, d.nom, d.nac, d.doc]
-      );
-      const cabRes = await client.query(`SELECT id_cabina FROM Cabina WHERE num_cabina = $1 LIMIT 1`, [d.cab]);
-      await client.query(
-        `INSERT INTO Reservacion (num_reservacion, id_pasajero, id_cabina, paquete, num_huespedes, fecha_embarque, fecha_desembarque, total, ultimos4_tarj, estado_reserva)
-         VALUES ($1, $2, $3, $4, $5, CURRENT_DATE + 1, CURRENT_DATE + 6, $6, $7, 'Confirmada')`,
-        [d.res, pRes.rows[0].id_pasajero, null, d.paq, d.pax, d.tot, d.tarj]
-      );
-    }
+    // 2) Reservación en pareja (2 pasajeros vinculados al grupo RES-202, sin cabina asignada aún)
+    const p2Titular = await client.query(
+      `INSERT INTO Pasajero (nombre_completo, fecha_nacimiento, telefono, correo, nacionalidad, id_cliente_externo, identificacion, domicilio, parentesco)
+       VALUES ('Valeria Soto Duarte', '1992-09-21', '6623004455', 'valeria.soto@correo.mx', 'Mexicana', 'CLI-102', 'INE773201', 'Hermosillo, Son.', 'Titular')
+       RETURNING id_pasajero`
+    );
+    await client.query(
+      `INSERT INTO Reservacion (
+         num_reservacion, id_pasajero, id_cabina, fecha_embarque, fecha_desembarque, estado,
+         nombre_viaje, puerto_salida, paquete, num_huespedes, total, fecha_emision, ultimos4_tarj, codigo_grupo, es_titular
+       )
+       VALUES (
+         'RES-202-1', $1, NULL, CURRENT_DATE + 1, CURRENT_DATE + 6, 'Vigente',
+         'Mar de Cortes', 'Guaymas', 'Estandar', 2, 11800, CURRENT_TIMESTAMP, '9034', 'RES-202', true
+       )`,
+      [p2Titular.rows[0].id_pasajero]
+    );
+
+    const p2Acomp = await client.query(
+      `INSERT INTO Pasajero (nombre_completo, fecha_nacimiento, telefono, correo, nacionalidad, id_cliente_externo, identificacion, domicilio, parentesco)
+       VALUES ('Diego Navarro Ruiz', '1991-03-10', '6623004456', 'diego.navarro@correo.mx', 'Mexicana', 'CLI-102-A2', 'INE773202', 'Hermosillo, Son.', 'Acompañante')
+       RETURNING id_pasajero`
+    );
+    await client.query(
+      `INSERT INTO Reservacion (
+         num_reservacion, id_pasajero, id_cabina, fecha_embarque, fecha_desembarque, estado,
+         nombre_viaje, puerto_salida, paquete, num_huespedes, total, fecha_emision, ultimos4_tarj, codigo_grupo, es_titular
+       )
+       VALUES (
+         'RES-202-2', $1, NULL, CURRENT_DATE + 1, CURRENT_DATE + 6, 'Vigente',
+         'Mar de Cortes', 'Guaymas', 'Estandar', 2, 0, CURRENT_TIMESTAMP, '9034', 'RES-202', false
+       )`,
+      [p2Acomp.rows[0].id_pasajero]
+    );
 
     await client.query('COMMIT');
     return {
-      message: 'Base de datos limpiada en cascada y cargada con 2 reservaciones (1 individual y 1 en pareja).',
-      reservaciones: reservaciones.map((d) => ({
-        noReservacion: d.res,
-        pasajero: d.nom,
-        cabina: null,
-        huespedes: d.pax,
-        paquete: d.paq,
-      })),
+      message: 'Base de datos limpiada en cascada y cargada con 2 reservaciones (RES-201 individual y RES-202 en pareja).',
+      reservaciones: [
+        { noReservacion: 'RES-201', pasajero: 'Carlos Mendoza Silva', huespedes: 1, cabina: null, paquete: 'Estandar' },
+        { noReservacion: 'RES-202', pasajero: 'Valeria Soto Duarte + Diego Navarro Ruiz', huespedes: 2, cabina: null, paquete: 'Estandar' },
+      ],
     };
   } catch (err) {
     await client.query('ROLLBACK');
