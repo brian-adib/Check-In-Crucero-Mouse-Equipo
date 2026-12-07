@@ -604,15 +604,15 @@ export const processPayment = async (data) => {
 // 5. CONSULTAR Y ASIGNAR CABINA (Interfaz 7 DISPONIBILIDAD_CABINAS)
 // 5. CONSULTAR Y ASIGNAR CABINA NORMALIZADA (Interfaz 7 DISPONIBILIDAD_CABINAS + Upgrade con Cargo a Banco)
 const CABIN_TIERS = {
-  E: { nivel: 1, nombre: 'Estándar', precioUpgrade: 0 },
+  E: { nivel: 1, nombre: 'Estandar', precioUpgrade: 0 },
   I: { nivel: 1, nombre: 'Interior', precioUpgrade: 0 },
   X: { nivel: 2, nombre: 'Exterior', precioUpgrade: 800 },
   B: { nivel: 3, nombre: 'Balcón', precioUpgrade: 1500 },
   S: { nivel: 4, nombre: 'Suite', precioUpgrade: 2800 },
 };
 const EQUIPO10_CABIN_CATALOG = {
-  '101': { id: 1, numero: '101', cubierta: 1, letraCat: 'E', categoria: 'Estándar', nivel: 1, precioUpgrade: 0 },
-  '102': { id: 2, numero: '102', cubierta: 1, letraCat: 'E', categoria: 'Estándar', nivel: 1, precioUpgrade: 0 },
+  '101': { id: 1, numero: '101', cubierta: 1, letraCat: 'E', categoria: 'Estandar', nivel: 1, precioUpgrade: 0 },
+  '102': { id: 2, numero: '102', cubierta: 1, letraCat: 'E', categoria: 'Estandar', nivel: 1, precioUpgrade: 0 },
   '103': { id: 3, numero: '103', cubierta: 1, letraCat: 'X', categoria: 'Exterior', nivel: 2, precioUpgrade: 800 },
   '104': { id: 4, numero: '104', cubierta: 1, letraCat: 'X', categoria: 'Exterior', nivel: 2, precioUpgrade: 800 },
   '105': { id: 5, numero: '105', cubierta: 2, letraCat: 'B', categoria: 'Balcón', nivel: 3, precioUpgrade: 1500 },
@@ -677,7 +677,7 @@ export const assignCabin = async (data) => {
     [idRegistro]
   );
   const paxData = resInfo.rows[0] || {};
-  const paqueteOriginal = parseCabinCode(paxData.paquete || 'Estándar');
+  const paqueteOriginal = parseCabinCode(paxData.paquete || 'Estandar');
   const esUpgrade = Boolean(forceUpgrade) || parsedCabin.nivel > paqueteOriginal.nivel;
   const montoUpgrade = esUpgrade ? Math.max(500, parsedCabin.precioBase - paqueteOriginal.precioBase) : 0;
 
@@ -858,7 +858,7 @@ export const assignCabin = async (data) => {
       documentNumber: tarjetaCliente,
       ctaDest: paxData.id_cliente_externo || 'CUENTA-CRUCERO',
       nomCompleto: paxData.nombre_completo || 'Pasajero Upgrade',
-      descripcionCargo: `Upgrade de cabina (${paxData.paquete || 'Estándar'} -> ${numCabina} ${categoriaFinal})`,
+      descripcionCargo: `Upgrade de cabina (${paxData.paquete || 'Estandar'} -> ${numCabina} ${categoriaFinal})`,
     });
   }
 
@@ -877,8 +877,8 @@ export const assignCabin = async (data) => {
 export const getCabins = async () => {
   const targetUrl = (process.env.CABIN_AVAILABILITY_URL || CABIN_AVAILABILITY_URL).trim();
   const baseCatalog = [
-    { id: 1, num: '101', cat: 'Estándar', cap: 2, defaultOcup: 'LIBRE', defaultCond: 'LISTA' },
-    { id: 2, num: '102', cat: 'Estándar', cap: 2, defaultOcup: 'LIBRE', defaultCond: 'LISTA' },
+    { id: 1, num: '101', cat: 'Estandar', cap: 2, defaultOcup: 'LIBRE', defaultCond: 'LISTA' },
+    { id: 2, num: '102', cat: 'Estandar', cap: 2, defaultOcup: 'LIBRE', defaultCond: 'LISTA' },
     { id: 3, num: '103', cat: 'Exterior', cap: 2, defaultOcup: 'LIBRE', defaultCond: 'LISTA' },
     { id: 4, num: '104', cat: 'Exterior', cap: 2, defaultOcup: 'LIBRE', defaultCond: 'MANTENIMIENTO' },
     { id: 5, num: '105', cat: 'Balcón', cap: 3, defaultOcup: 'LIBRE', defaultCond: 'LISTA' },
@@ -1087,7 +1087,7 @@ export const registerLuggage = async (data) => {
 
       piezasRegistradas.push({
         etiqueta,
-        tipo: piezaActual?.tipo || 'Estándar',
+        tipo: piezaActual?.tipo || 'Estandar',
         descripcion,
         estado: 'Registrada',
       });
@@ -1122,7 +1122,7 @@ export const registerLuggage = async (data) => {
     tipoEquipaje:
       piezasRegistradas.length > 0
         ? `${cantidadPiezas} pieza(s): ${piezasRegistradas.map((pz) => pz.descripcion).join(', ')}`
-        : `${cantidadPiezas} pieza(s) Estándar`,
+        : `${cantidadPiezas} pieza(s) Estandar`,
     estado: 'Recibido',
   };
 
@@ -1896,25 +1896,25 @@ export const resetDemoState = async () => {
 
     const reservaciones = [
       {
-        res: 'RES-CM-201',
-        cli: 'CLI-1041',
+        res: 'RES-201',
+        cli: 'CLI-101',
         nom: 'Carlos Mendoza Silva',
         nac: 'Mexicana',
-        doc: 'INE-44109821',
+        doc: 'INE441098',
         cab: '101',
-        paq: 'Estándar',
+        paq: 'Estandar',
         pax: 1,
         tot: 6500,
         tarj: '4812',
       },
       {
-        res: 'RES-CM-202',
-        cli: 'CLI-1042',
+        res: 'RES-202',
+        cli: 'CLI-102',
         nom: 'Valeria Soto Duarte',
         nac: 'Mexicana',
-        doc: 'INE-77320194',
+        doc: 'INE773201',
         cab: '102',
-        paq: 'Estándar',
+        paq: 'Estandar',
         pax: 2,
         tot: 11800,
         tarj: '9034',
