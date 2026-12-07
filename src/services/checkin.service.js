@@ -1896,15 +1896,15 @@ export const resetDemoState = async () => {
 
     const demos = [
       {
-        res: 'RES-DEMO-01', cli: 'CLI-9001', nom: 'Carlos Mendoza Silva', nac: 'Mexicana',
+        res: 'RES-CM-201', cli: 'CLI-1041', nom: 'Carlos Mendoza Silva', nac: 'Mexicana',
         doc: 'INE-44109821', cab: '101', cat: 'Estándar', paq: 'Estándar', pax: 1, tot: 6500, tarj: '4812'
       },
       {
-        res: 'RES-DEMO-02', cli: 'CLI-9002', nom: 'Valeria Soto Duarte', nac: 'Mexicana',
+        res: 'RES-CM-202', cli: 'CLI-1042', nom: 'Valeria Soto Duarte', nac: 'Mexicana',
         doc: 'INE-77320194', cab: '102', cat: 'Estándar', paq: 'Estándar', pax: 2, tot: 8900, tarj: '9034'
       },
       {
-        res: 'RES-DEMO-03', cli: 'CLI-9003', nom: 'Andrés Herrera López', nac: 'Mexicana',
+        res: 'RES-CM-203', cli: 'CLI-1043', nom: 'Andrés Herrera López', nac: 'Mexicana',
         doc: 'PAS-55019283', cab: '107', cat: 'Suite', paq: 'VIP', pax: 2, tot: 15400, tarj: '3371'
       }
     ];
@@ -1925,7 +1925,7 @@ export const resetDemoState = async () => {
 
     await client.query('COMMIT');
     return {
-      message: 'Entorno de demostración reiniciado: cabinas liberadas y 3 reservaciones limpias creadas.',
+      message: 'Base operativa sincronizada: cabinas disponibles y 3 reservaciones confirmadas cargadas.',
       reservaciones: demos.map((d) => ({ noReservacion: d.res, pasajero: d.nom, cabina: d.cab, paquete: d.paq })),
     };
   } catch (err) {

@@ -1588,30 +1588,6 @@ setInterval(() => {
   document.body.appendChild(badge);
 
   // B. Botón rápido de Reinicio Demo (visible en vista Gerente o con Alt+R)
-  const resetBtn = document.createElement('button');
-  resetBtn.type = 'button';
-  resetBtn.textContent = 'Reiniciar Datos Demo';
-  resetBtn.title = 'Limpia pruebas anteriores y carga 3 reservaciones frescas';
-  resetBtn.style.cssText = 'position:fixed;bottom:14px;left:245px;z-index:9999;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;background:#1e293b;color:#f8fafc;border:1px solid #475569;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.25);';
-  resetBtn.addEventListener('click', async () => {
-    if (!confirm('¿Reiniciar entorno de demostración? Se limpiarán los check-ins de prueba y se cargarán 3 reservaciones listas.')) return;
-    resetBtn.disabled = true;
-    resetBtn.textContent = 'Reiniciando...';
-    try {
-      const r = await fetch('/api/check-in/demo/reset', { method: 'POST' });
-      const d = await r.json();
-      if (d.success) {
-        alert(d.data.message);
-        location.reload();
-      } else {
-        alert('Error: ' + (d.error?.message || 'No se pudo reiniciar'));
-      }
-    } finally {
-      resetBtn.disabled = false;
-      resetBtn.textContent = 'Reiniciar Datos Demo';
-    }
-  });
-  document.body.appendChild(resetBtn);
 
   // C. Autocompletar tarjeta/CVV en Check-out si están vacíos y detectar modo contingencia en respuestas
   const origFetch = window.fetch;
