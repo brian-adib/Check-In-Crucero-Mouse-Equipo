@@ -1009,7 +1009,33 @@ function renderCheckout() {
       <h3>Check-out y Liquidación de Cabina</h3>
       <p class="mut" style="font-size:14px;">Consulta consumos y daños de cabina, exporta el estado de cuenta a PDF o liquida el saldo con Banco.</p>
       <div class="grid mt">
-        <div>
+        
+      <div class="card" style="background:#f8fafc; margin-bottom:16px; padding:14px;">
+        <div class="row sp" style="margin-bottom:8px;">
+          <div>
+            <strong style="font-size:15px;">Pasajeros Activos Disponibles para Check-out</strong>
+            <p class="mut" style="font-size:13px; margin:2px 0 0;">Haz clic en "Seleccionar" para cargar autom?ticamente su ID y estado de cuenta.</p>
+          </div>
+          <button class="btn ghost sm" type="button" onclick="cargarHistorialCheckouts()">Actualizar Lista</button>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Check-In ID</th>
+                <th>Reservaci?n / Pasajero</th>
+                <th>Cabina</th>
+                <th>Estado / Da?os</th>
+                <th>Acci?n</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-checkouts-disponibles-body">
+              <tr><td colspan="5" class="mut">Cargando pasajeros activos...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+<div>
           <label for="co-checkin-id">Check-In ID</label>
           <input id="co-checkin-id" type="number" min="1" placeholder="Ej. 8" onchange="consultarDetalleCuentaCheckout()">
         </div>
@@ -1183,6 +1209,18 @@ async function cargarHistorialCheckouts() {
     }));
 
     tbody.innerHTML = filas.join('');
+    const tbodyDisp = document.getElementById('tabla-checkouts-disponibles-body');
+    if (tbodyDisp) {
+      tbodyDisp.innerHTML = activos.map(r => `
+        <tr>
+          <td><b>#${r.id_checkin}</b></td>
+          <td><b>${r.num_reservacion}</b> ? ${r.nombre_completo}</td>
+          <td><b>${r.num_cabina || 'Sin cabina'}</b></td>
+          <td><span class="tag ${r.estado_checkin === 'Completado' ? 'ok' : 'warn'}">${r.estado_checkin}</span></td>
+          <td><button class="btn primary sm" type="button" onclick="document.getElementById('co-checkin-id').value='${r.id_checkin}'; consultarDetalleCuentaCheckout();">Seleccionar (#${r.id_checkin})</button></td>
+        </tr>
+      `).join('');
+    }
   } catch {
     tbody.innerHTML = '<tr><td colspan="7" class="mut">Error de conexi?n al consultar check-outs.</td></tr>';
   }
