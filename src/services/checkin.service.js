@@ -1699,6 +1699,18 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
          RETURNING id_cobro`,
         [idCargoPrincipal, ultimos4, totalACobrar]
       );
+      for (let i = 1; i < cargosInboundCabinas.length; i++) {
+        await client.query(
+          `INSERT INTO cobro (id_cargo, forma_pago, ultimos4, monto)
+           VALUES (const cobroRes = await client.query(
+        `INSERT INTO cobro (id_cargo, forma_pago, ultimos4, monto)
+         VALUES ($1, 'Tarjeta', $2, $3)
+         RETURNING id_cobro`,
+        [idCargoPrincipal, ultimos4, totalACobrar]
+      );, 'Tarjeta', $2, 0)`,
+          [cargosInboundCabinas[i].id_cargo, ultimos4]
+        );
+      }
 
       await client.query(
         `INSERT INTO deposito (id_cobro, monto, estado, edo_trans, cta_dest, folio_confirmacion, fecha_respuesta, payload_externo)
@@ -1717,7 +1729,7 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
 
       await client.query(
         `INSERT INTO comprobante (id_cuenta, monto_cobrado, folio_deposito) VALUES ($1, $2, $3)`,
-        [idCuenta, bankOffline ? 0 : totalACobrar, folio]
+        [idCuenta, totalACobrar, folio]
       );
 
       receipt = {
