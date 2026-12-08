@@ -1130,27 +1130,61 @@ async function cargarHistorialCheckouts() {
   try {
     const res = await fetch('/api/check-in/reservations');
     const data = await res.json();
-    if (data.success && Array.isArray(data.data)) {
-      const cerrados = data.data.filter(r => ['Completado', 'Finalizado'].includes(r.estado_checkin));
-      if (cerrados.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="mut">Aún no hay check-outs finalizados.</td></tr>`;
-        return;
-      }
-      tbody.innerHTML = cerrados.map(r => `
-        <tr>
-          <td><b>#${r.id_checkin || '--'}</b></td>
-          <td><b>${r.num_reservacion}</b></td>
-          <td>${r.nombre_completo}${r.id_cliente_externo ? `<br><small class="mut">ID: ${r.id_cliente_externo}</small>` : ''}</td>
-          <td>${r.num_cabina || 'Liberada'}</td>
-          <td>${r.total !== null && r.total !== undefined ? `$${Number(r.total).toLocaleString('es-MX')} MXN` : '--'}</td>
-          <td><span class="tag ok">${r.estado_checkin}</span></td>
-        </tr>
-      `).join('');
-    } else {
-      tbody.innerHTML = `<tr><td colspan="6" class="mut">No se pudo cargar el historial.</td></tr>`;
+    if (!data.success || !Array.isArray(data.data)) {
+      tbody.innerHTML = '<tr><td colspan="7" class="mut">No se pudo cargar el historial.</td></tr>';
+      return;
     }
+    const activos = data.data.filter(r => r.id_checkin);
+    if (activos.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" class="mut">A?n no hay pasajeros registrados para check-out.</td></tr>';
+      return;
+    }
+
+    const filas = await Promise.all(activos.map(async (r) => {
+      let detalleHtml = '<span class="mut">Sin cargos extra ($0.00)</span>';
+      let estadoHtml = '<span class="tag warn">En estancia ? Listo p/ Check-out</span>';
+      try {
+        const accRes = await fetch(`/api/check-in/${r.id_checkin}/account`);
+        const accJson = await accRes.json();
+        if (accJson.success && accJson.data) {
+          const d = accJson.data;
+          const pagados = Array.isArray(d.cargosPagados) ? d.cargosPagados : [];
+          const pendientes = Array.isArray(d.cargosPendientes) ? d.cargosPendientes : [];
+          const totalPagado = pagados.reduce((s, c) => s + Number(c.monto || 0), 0);
+          const totalPend = Number(d.totalPendiente || 0);
+
+          if (totalPend > 0) {
+            const listaP = pendientes.map(c => c.descripcion).join(', ');
+            detalleHtml = `<b style="color:#b91c1c;">Por cobrar: $${totalPend.toLocaleString('es-MX', {minimumFractionDigits:2})} MXN</b><br><small class="mut">${listaP}</small>`;
+            estadoHtml = '<span class="tag err">Saldo Pendiente</span>';
+          } else if (totalPagado > 0) {
+            const listaC = pagados.map(c => c.descripcion).join(', ');
+            const folio = pagados[0]?.folio_confirmacion || 'OK';
+            detalleHtml = `<b style="color:#15803d;">Liquidado: $${totalPagado.toLocaleString('es-MX', {minimumFractionDigits:2})} MXN</b><br><small class="mut">${listaC} ? Folio: ${folio}</small>`;
+            estadoHtml = '<span class="tag ok">Check-out Liquidado</span>';
+          } else if (d.estado_cuenta === 'Cerrada' || d.estado_cuenta === 'Pendiente') {
+            detalleHtml = '<span class="mut">Sin da?os ($0.00 MXN)</span>';
+            estadoHtml = '<span class="tag ok">Check-out Cerrado</span>';
+          }
+        }
+      } catch (_) {}
+
+      return `
+        <tr>
+          <td><b>#${r.id_checkin}</b></td>
+          <td><b>${r.num_reservacion}</b> ? ${r.nombre_completo}${r.id_cliente_externo ? `<br><small class="mut">ID: ${r.id_cliente_externo}</small>` : ''}</td>
+          <td><b>${r.num_cabina || 'Liberada'}</b></td>
+          <td>${r.total !== null && r.total !== undefined ? `$${Number(r.total).toLocaleString('es-MX')} MXN` : '--'}</td>
+          <td>${detalleHtml}</td>
+          <td>${estadoHtml}</td>
+          <td><button class="btn ghost sm" type="button" onclick="document.getElementById('co-checkin-id').value='${r.id_checkin}'; consultarDetalleCuentaCheckout(); window.scrollTo({top: 0, behavior: 'smooth'});">Ver / Cobrar</button></td>
+        </tr>
+      `;
+    }));
+
+    tbody.innerHTML = filas.join('');
   } catch {
-    tbody.innerHTML = `<tr><td colspan="6" class="mut">Error de conexión al consultar check-outs.</td></tr>`;
+    tbody.innerHTML = '<tr><td colspan="7" class="mut">Error de conexi?n al consultar check-outs.</td></tr>';
   }
 }
 
