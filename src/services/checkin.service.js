@@ -1892,7 +1892,7 @@ export const resetDemoState = async () => {
       await client.query(`TRUNCATE TABLE ${tableList} RESTART IDENTITY CASCADE`);
     }
     await client.query(`UPDATE Cabina SET estado = 'Disponible' WHERE num_cabina <> '104'`);
-    await client.query(`UPDATE Cabina SET estado = 'Mantenimiento' WHERE num_cabina = '104'`);
+    await client.query(`UPDATE Cabina SET estado = 'Mantto' WHERE num_cabina = '104'`);
 
     // 1) Reservación individual (1 pasajero, sin cabina asignada aún)
     const p1 = await client.query(

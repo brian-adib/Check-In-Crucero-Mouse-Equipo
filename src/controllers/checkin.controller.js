@@ -8,7 +8,7 @@ import {
 import * as checkinService from '../services/checkin.service.js';
 
 const formatZodError = (error, res) =>
-  res.status(400).json({ success: false, error: { code: 'ERR_VALIDATION', message: error.errors.message } });
+  res.status(400).json({ success: false, error: { code: 'ERR_VALIDATION', message: (error.errors?.[0]?.message || 'Datos invalidos') } });
 
 export const receiveReservation = async (req, res, next) => {
   try {
