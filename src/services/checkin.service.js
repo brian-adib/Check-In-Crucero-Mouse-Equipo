@@ -1701,6 +1701,12 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
       );
       for (let i = 1; i < cargosInboundCabinas.length; i++) {
         await client.query(
+          'INSERT INTO cobro (id_cargo, forma_pago, ultimos4, monto) VALUES ($1, $2, $3, 0)',
+          [cargosInboundCabinas[i].id_cargo, 'Tarjeta', ultimos4]
+        );
+      }
+      for (let i = 1; i < cargosInboundCabinas.length; i++) {
+        await client.query(
           `INSERT INTO cobro (id_cargo, forma_pago, ultimos4, monto)
            VALUES (const cobroRes = await client.query(
         `INSERT INTO cobro (id_cargo, forma_pago, ultimos4, monto)
