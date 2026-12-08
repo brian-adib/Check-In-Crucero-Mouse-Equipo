@@ -1,3 +1,11 @@
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  if (btn.dataset.busy === '1') { e.stopImmediatePropagation(); e.preventDefault(); return; }
+  btn.dataset.busy = '1';
+  setTimeout(() => { delete btn.dataset.busy; }, 1200);
+}, true);
+
 document.addEventListener('DOMContentLoaded', () => {
   // 1. TEMA OSCURO
   const themeToggleBtn = document.getElementById('themeToggle');
