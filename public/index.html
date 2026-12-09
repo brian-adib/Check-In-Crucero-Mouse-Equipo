@@ -436,7 +436,7 @@ function renderInicio() {
     </div>
 
     <div class="card">
-      <h3>Iniciar Check-in por Código de Reservación</h3>
+      <h3>Buscar Reservación</h3>
       <p class="mut mt"></p>
       <div class="row mt">
         <input id="group-code-input" type="text" placeholder="Ej. RES-1001" style="max-width:320px;" onkeydown="if(event.key==='Enter') buscarEIniciarCheckin()">
@@ -447,7 +447,7 @@ function renderInicio() {
     <div class="card mt">
       <div class="row sp">
         <div>
-          <h3>Reservaciones Registradas en PostgreSQL (Neon)</h3>
+          <h3>Reservaciones Registradas</h3>
           <p class="mut"></p>
         </div>
         <button class="btn ghost sm" onclick="cargarReservacionesNeon()">Actualizar Tabla</button>
@@ -1057,7 +1057,7 @@ let ULTIMO_DETALLE_CUENTA = null;
 function renderCheckout() {
   $("#view").innerHTML = `
     <div class="card">
-      <h3>Check-out y Liquidación de Cabina</h3>
+      <h3>Liquidación y Check-out</h3>
       <p class="mut" style="font-size:14px;"></p>
       
       <div class="card" style="background:#f8fafc; margin-bottom:16px; padding:14px;">
