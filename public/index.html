@@ -831,18 +831,45 @@ async function asignarCabinaReal() {
   }
 }
 
+const NOMBRES_DEFAULT_TIPO = {
+  Documentada: 'Maleta documentada',
+  Mano: 'Equipaje de mano',
+  Portatrajes: 'Portatrajes',
+  Especial: 'Equipaje especial'
+};
+
+function esDescripcionGenerica(txt) {
+  const t = String(txt || '').trim();
+  return !t || /^(Maleta principal|Maleta \d+|Maleta documentada \d+|Equipaje de mano \d+|Portatrajes \d+|Equipaje especial \d+)$/i.test(t);
+}
+
+function cambiarTipoEquipaje(idx) {
+  if (!W || !W.piezas[idx]) return;
+  const nuevoTipo = $(`#eq-tipo-${idx}`)?.value || 'Documentada';
+  const descInput = $(`#eq-desc-${idx}`);
+  W.piezas[idx].tipo = nuevoTipo;
+  if (descInput && esDescripcionGenerica(descInput.value)) {
+    const nuevoNombre = `${NOMBRES_DEFAULT_TIPO[nuevoTipo] || 'Maleta'} ${idx + 1}`;
+    descInput.value = nuevoNombre;
+    W.piezas[idx].descripcion = nuevoNombre;
+  } else {
+    sincronizarPiezasDesdeDOM();
+  }
+}
+
 function sincronizarPiezasDesdeDOM() {
   if (!W || !Array.isArray(W.piezas)) return;
   W.piezas = W.piezas.map((pz, idx) => ({
     tipo: $(`#eq-tipo-${idx}`)?.value || pz.tipo || 'Documentada',
-    descripcion: ($(`#eq-desc-${idx}`)?.value ?? pz.descripcion ?? `Maleta ${idx + 1}`).replace(/^\[[^\]]+\]\s*/, ''),
+    descripcion: ($(`#eq-desc-${idx}`)?.value ?? pz.descripcion ?? `Maleta documentada ${idx + 1}`).replace(/^\[[^\]]+\]\s*/, ''),
     dano: $(`#eq-dano-${idx}`)?.value ?? pz.dano ?? ''
   }));
 }
 
 function agregarPiezaEquipaje() {
   sincronizarPiezasDesdeDOM();
-  W.piezas.push({ tipo: 'Documentada', descripcion: `Maleta ${W.piezas.length + 1}`, dano: '' });
+  const n = W.piezas.length + 1;
+  W.piezas.push({ tipo: 'Documentada', descripcion: `Maleta documentada ${n}`, dano: '' });
   renderWizard();
 }
 
@@ -859,19 +886,38 @@ function renderDetalleMaletas() {
     cont.innerHTML = `<div class="note">Sin equipaje registrado. Presiona <b>"+ Agregar Pieza"</b> si el pasajero lleva maletas.</div>`;
     return;
   }
-  cont.innerHTML = W.piezas.map((pz, idx) => {
+  const datalistHtml = `
+    <datalist id="dl-desc-equipaje">
+      <option value="Maleta grande">
+      <option value="Maleta mediana">
+      <option value="Maleta cabina">
+      <option value="Mochila de mano">
+      <option value="Bolso de viaje">
+      <option value="Portatrajes rigido">
+      <option value="Equipo deportivo">
+      <option value="Carriola plegable">
+    </datalist>
+    <datalist id="dl-dano-equipaje">
+      <option value="asa rota">
+      <option value="rueda rota">
+      <option value="cierre da\u00f1ado">
+      <option value="carcasa golpeada">
+      <option value="rasgadura visible">
+      <option value="sin candado">
+    </datalist>
+  `;
+  cont.innerHTML = datalistHtml + W.piezas.map((pz, idx) => {
     const descLimpia = String(pz.descripcion || '').replace(/^\[[^\]]+\]\s*/, '');
-    return `
-    <div class="row" style="gap:8px; margin-bottom:10px; align-items:center; flex-wrap:wrap;">
+    return `<div class="row" style="gap:8px; margin-bottom:10px; align-items:center; flex-wrap:wrap;">
       <span class="tag">#${idx + 1}</span>
-      <select id="eq-tipo-${idx}" style="max-width:185px;" onchange="sincronizarPiezasDesdeDOM()">
+      <select id="eq-tipo-${idx}" style="min-width:210px; max-width:225px;" onchange="cambiarTipoEquipaje(${idx})">
         <option value="Documentada" ${pz.tipo === 'Documentada' ? 'selected' : ''}>Maleta Documentada</option>
         <option value="Mano" ${pz.tipo === 'Mano' ? 'selected' : ''}>Equipaje de Mano</option>
         <option value="Portatrajes" ${pz.tipo === 'Portatrajes' ? 'selected' : ''}>Portatrajes</option>
         <option value="Especial" ${pz.tipo === 'Especial' ? 'selected' : ''}>Especial / Deportivo</option>
       </select>
-      <input id="eq-desc-${idx}" style="flex:1; min-width:180px;" placeholder="Descripci\u00f3n (ej. Maleta grande azul)" value="${descLimpia}" oninput="sincronizarPiezasDesdeDOM()">
-      <input id="eq-dano-${idx}" style="max-width:210px;" placeholder="Da\u00f1o visible (opcional)" value="${pz.dano || ''}" oninput="sincronizarPiezasDesdeDOM()">
+      <input id="eq-desc-${idx}" list="dl-desc-equipaje" style="flex:1; min-width:190px;" placeholder="Descripci\u00f3n o elige sugerencia..." value="${descLimpia}" oninput="sincronizarPiezasDesdeDOM()">
+      <input id="eq-dano-${idx}" list="dl-dano-equipaje" style="min-width:200px; max-width:230px;" placeholder="Da\u00f1o visible (opcional)" value="${pz.dano || ''}" oninput="sincronizarPiezasDesdeDOM()">
       <button class="btn ghost sm" type="button" onclick="quitarPiezaEquipaje(${idx})">Quitar</button>
     </div>`;
   }).join('');
@@ -881,36 +927,21 @@ async function enviarEquipaje() {
   sincronizarPiezasDesdeDOM();
   const pieces = W.piezas.map((p, i) => ({
     tipo: p.tipo || 'Documentada',
-    descripcion: (p.descripcion || `Maleta ${i + 1}`).replace(/^\[[^\]]+\]\s*/, '').trim(),
+    descripcion: (p.descripcion || `${NOMBRES_DEFAULT_TIPO[p.tipo] || 'Maleta'} ${i + 1}`).replace(/^\[[^\]]+\]\s*/, '').trim(),
     dano: (p.dano || '').trim()
   }));
-
   logTrace("ST07", `POST /api/check-in/luggage (checkInId: ${currentCheckInId}, piezas: ${pieces.length}, sin kilos)`, "INFO");
-
   try {
-    const res = await fetch('/api/check-in/luggage', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ checkInId: Number(currentCheckInId), bagCount: pieces.length, totalWeightKg: 0, isVip: false, pieces })
-    });
-
+    const res = await fetch('/api/check-in/luggage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ checkInId: Number(currentCheckInId), bagCount: pieces.length, totalWeightKg: 0, isVip: false, pieces }) });
     const data = await res.json();
     if (data.success) {
       logTrace("ST07", `200 OK · Equipaje registrado (${pieces.length} pz · Estado: ${data.data.luggagePayload?.estado || 'Recibido'})`, "OK");
       const lugStatus = data.data.luggageSync?.status || 'SKIPPED_NO_URL';
       logTrace("CHK-EQP", `Payload Equipaje E9 (${lugStatus}): ${JSON.stringify(data.data.luggagePayload)}`, lugStatus === 'DELIVERED' ? 'OK' : 'WARN');
-      W.step = 4;
-      renderWizard();
-    } else {
-      logTrace("ST07", data.error?.message || "Error en equipaje", "WARN");
-      toast(data.error?.message || "Error al registrar equipaje", "err");
-    }
-  } catch (e) {
-    logTrace("ST07", "Error de red al registrar equipaje", "ERROR");
-    toast("Error de conexi\u00f3n con el servidor", "err");
-  }
+      W.step = 4; renderWizard();
+    } else { logTrace("ST07", data.error?.message || "Error en equipaje", "WARN"); toast(data.error?.message || "Error al registrar equipaje", "err"); }
+  } catch (e) { logTrace("ST07", "Error de red al registrar equipaje", "ERROR"); toast("Error de conexi\u00f3n con el servidor", "err"); }
 }
-
 async function enviarAReservaciones() {
   const btn = document.querySelector('button[onclick="enviarAReservaciones()"]');
   const originalText = btn.textContent;
