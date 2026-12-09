@@ -313,7 +313,7 @@ const logTrace = (serv, msg, type = "INFO") => {
   const log = $("#mock-log");
   if (!log) return;
   const time = new Date().toLocaleTimeString();
-  const cl = type === "ERROR" ? "err" : (type === "WARN" ? "warn" : (type.includes("OK") ? "ok" : ""));
+  const cl = type === "ERROR" · "err" : (type === "WARN" · "warn" : (type.includes("OK") · "ok" : ""));
   log.innerHTML += `<div class="log-item"><span class="hora">${time}</span><span class="servicio">[${type} ${serv}]</span> <span class="${cl}">${msg}</span></div>`;
   log.scrollTop = log.scrollHeight;
 };
@@ -462,22 +462,22 @@ async function cargarReservacionesNeon() {
       }
             tbody.innerHTML = data.data.map(r => {
         const estadoCk = r.estado_checkin || 'Sin iniciar';
-        const badgeClass = estadoCk === 'Completado' ? 'ok' : (estadoCk === 'En proceso' ? '' : 'err');
-        const btnLabel = r.id_checkin ? `Continuar (#${r.id_checkin})` : 'Iniciar Check-in';
+        const badgeClass = estadoCk === 'Completado' · 'ok' : (estadoCk === 'En proceso' · '' : 'err');
+        const btnLabel = r.id_checkin · `Continuar (#${r.id_checkin})` : 'Iniciar Check-in';
         const esFamilia = Number(r.num_huespedes || 1) > 1;
         const rolBadge = esFamilia
-          ? ` <span class="tag ${r.es_titular === false ? '' : 'ok'}">${r.parentesco || (r.es_titular === false ? 'Acompañante' : 'Titular')}</span>`
+          · ` <span class="tag ${r.es_titular === false · '' : 'ok'}">${r.parentesco || (r.es_titular === false · 'Acompañante' : 'Titular')}</span>`
           : '';
-        const grupoTxt = esFamilia && r.codigo_grupo ? `<br><small class="mut">Grupo: ${r.codigo_grupo}</small>` : '';
-        const clienteIdTxt = r.id_cliente_externo ? `<br><small class="mut">ID: ${r.id_cliente_externo}</small>` : '';
+        const grupoTxt = esFamilia && r.codigo_grupo · `<br><small class="mut">Grupo: ${r.codigo_grupo}</small>` : '';
+        const clienteIdTxt = r.id_cliente_externo · `<br><small class="mut">ID: ${r.id_cliente_externo}</small>` : '';
         const viajeTxt = r.nombre_viaje || 'Crucero';
-        const paqueteTxt = r.paquete ? `<br><small class="mut">${r.paquete}</small>` : '';
-        const cabinaCat = r.categoria_tipo ? `<br><small class="mut">${r.categoria_tipo}</small>` : '';
-        const huespedesTxt = esFamilia ? `<b>Familia (${r.num_huespedes} pax)</b>` : '1 pax';
+        const paqueteTxt = r.paquete · `<br><small class="mut">${r.paquete}</small>` : '';
+        const cabinaCat = r.categoria_tipo · `<br><small class="mut">${r.categoria_tipo}</small>` : '';
+        const huespedesTxt = esFamilia · `<b>Familia (${r.num_huespedes} pax)</b>` : '1 pax';
         const totalTxt = r.es_titular === false
-          ? `<br><small class="mut">Incluido en grupo</small>`
-          : (r.total !== null && r.total !== undefined ? `<br><small class="mut">$${Number(r.total).toLocaleString('es-MX')}</small>` : '');
-        const codigoIniciar = esFamilia && r.codigo_grupo ? r.codigo_grupo : r.num_reservacion;
+          · `<br><small class="mut">Incluido en grupo</small>`
+          : (r.total !== null && r.total !== undefined · `<br><small class="mut">$${Number(r.total).toLocaleString('es-MX')}</small>` : '');
+        const codigoIniciar = esFamilia && r.codigo_grupo · r.codigo_grupo : r.num_reservacion;
         return `
           <tr>
             <td><b>${r.num_reservacion}</b>${grupoTxt}</td>
@@ -485,7 +485,7 @@ async function cargarReservacionesNeon() {
             <td>${viajeTxt}${paqueteTxt}</td>
             <td>${r.num_cabina || 'PENDIENTE'}${cabinaCat}</td>
             <td>${huespedesTxt}${totalTxt}</td>
-            <td>${r.fecha_embarque ? String(r.fecha_embarque).slice(0, 10) : '--'}</td>
+            <td>${r.fecha_embarque · String(r.fecha_embarque).slice(0, 10) : '--'}</td>
             <td><span class="tag ${badgeClass}">${estadoCk}</span></td>
             <td><button class="btn sm" onclick="iniciarDesdeTabla('${codigoIniciar}')">${btnLabel}</button></td>
           </tr>
@@ -522,7 +522,7 @@ async function buscarEIniciarCheckin() {
     const data = await res.json();
 
     if (data.success) {
-      const ids = Array.isArray(data.data.checkInIds) ? data.data.checkInIds : [data.data.checkInIds];
+      const ids = Array.isArray(data.data.checkInIds) · data.data.checkInIds : [data.data.checkInIds];
       currentCheckInId = Number(ids[0]);
             const candidatos = RESERVACIONES_CACHE.filter(r => r.num_reservacion === code || r.codigo_grupo === code || r.num_reservacion.startsWith(code + '-'));
       const match = candidatos.find(r => r.es_titular !== false) || candidatos;
@@ -534,20 +534,20 @@ logTrace("ST01", `201 Created · Reserva ${code} iniciada (${ids.length} pax · 
         step: 1,
         nombre: match?.nombre_completo || 'Pasajero registrado en sistema',
         idCliente: match?.id_cliente_externo || 'N/A',
-        documento: match?.identificacion || (match?.nacionalidad ? `Verificado (${match.nacionalidad})` : 'Verificado en recepción'),
+        documento: match?.identificacion || (match?.nacionalidad · `Verificado (${match.nacionalidad})` : 'Verificado en recepción'),
         viaje: match?.nombre_viaje || 'Crucero Mouse',
         puerto: match?.puerto_salida || 'Puerto Base',
         paquete: match?.paquete || 'Estándar',
-        salida: match?.fecha_embarque ? String(match.fecha_embarque).slice(0, 10) : '--',
-        regreso: match?.fecha_desembarque ? String(match.fecha_desembarque).slice(0, 10) : '--',
-        tarjeta: match?.ultimos4_tarj ? `•••• •••• •••• ${match.ultimos4_tarj}` : '•••• •••• •••• 0366',
-        cab: match?.num_cabina && match.num_cabina !== 'PENDIENTE' ? { id: match.num_cabina, cat: match.categoria_tipo || '' } : null,
+        salida: match?.fecha_embarque · String(match.fecha_embarque).slice(0, 10) : '--',
+        regreso: match?.fecha_desembarque · String(match.fecha_desembarque).slice(0, 10) : '--',
+        tarjeta: match?.ultimos4_tarj · `•••• •••• •••• ${match.ultimos4_tarj}` : '•••• •••• •••• 0366',
+        cab: match?.num_cabina && match.num_cabina !== 'PENDIENTE' · { id: match.num_cabina, cat: match.categoria_tipo || '' } : null,
         upgradeInfo: null,
         piezas: Array.isArray(match?.detalle_piezas) && match.detalle_piezas.length > 0
-          ? match.detalle_piezas.map(p => ({ tipo: p.tipo || 'Documentada', descripcion: p.descripcion || 'Maleta' }))
+          · match.detalle_piezas.map(p => ({ tipo: p.tipo || 'Documentada', descripcion: p.descripcion || 'Maleta' }))
           : [{ tipo: 'Documentada', descripcion: 'Maleta principal' }],
         docsValidos: false,
-        cabinInputId: match?.num_cabina && match.num_cabina !== 'PENDIENTE' ? match.num_cabina : ''
+        cabinInputId: match?.num_cabina && match.num_cabina !== 'PENDIENTE' · match.num_cabina : ''
       };
       renderWizard();
     } else {
@@ -562,12 +562,12 @@ logTrace("ST01", `201 Created · Reserva ${code} iniciada (${ids.length} pax · 
 
 async function renderWizard() {
   const steps = ["Validación Reserva", "Asignar Cabina", "Equipaje", "Pase de Abordar"];
-  const cabinText = W.cab ? `${W.cab.num || W.cab.id}${W.cab.cat ? ' · ' + W.cab.cat : ''}` : 'Sin asignar';
-  const cabinColor = W.cab ? 'var(--ok)' : 'var(--warn)';
+  const cabinText = W.cab · `${W.cab.num || W.cab.id}${W.cab.cat · ' · ' + W.cab.cat : ''}` : 'Sin asignar';
+  const cabinColor = W.cab · 'var(--ok)' : 'var(--warn)';
 
   $("#view").innerHTML = `
     <ul class="steps">
-      ${steps.map((s, i) => `<li class="${i + 1 < W.step ? 'done' : i + 1 === W.step ? 'cur' : ''}">${i + 1}. ${s}</li>`).join("")}
+      ${steps.map((s, i) => `<li class="${i + 1 < W.step · 'done' : i + 1 === W.step · 'cur' : ''}">${i + 1}. ${s}</li>`).join("")}
     </ul>
 
     <div class="wizard-layout">
@@ -642,14 +642,14 @@ async function renderWizard() {
             <input id="cabin-id-input" type="text" value="${W.cabinInputId || ''}" placeholder="Ej. 104">
           </div>
         </div>
-        <div id="tarjeta-msg" class="note ok" style="display:${W.cab ? 'block' : 'none'};">
+        <div id="tarjeta-msg" class="note ok" style="display:${W.cab · 'block' : 'none'};">
           ${W.upgradeInfo || 'Cabina confirmada y asignada al registro.'}
         </div>
         <div class="row sp mt">
           <button class="btn ghost" onclick="W.step = 1; renderWizard()">Atrás</button>
           <div class="row">
             <button class="btn ghost" onclick="asignarCabinaReal()">Verificar y Asignar Cabina</button>
-            <button class="btn" id="btn-next-cab" ${W.cab ? '' : 'disabled'} onclick="W.step = 3; renderWizard()">Siguiente: Equipaje</button>
+            <button class="btn" id="btn-next-cab" ${W.cab · '' : 'disabled'} onclick="W.step = 3; renderWizard()">Siguiente: Equipaje</button>
           </div>
         </div>
       </div>
@@ -677,7 +677,7 @@ async function renderWizard() {
 
   } else if (W.step === 4) {
     const listaPiezasHtml = W.piezas.length > 0
-      ? W.piezas.map((p, idx) => `<div>• <b>Pieza #${idx + 1} [${p.tipo}]:</b> ${String(p.descripcion || '').replace(/^\[[^\]]+\]\s*/, '')}${p.dano ? ` <span style="color:#b45309;">(Da\u00f1o: ${p.dano})</span>` : ''}</div>`).join('')
+      · W.piezas.map((p, idx) => `<div>• <b>Pieza #${idx + 1} [${p.tipo}]:</b> ${String(p.descripcion || '').replace(/^\[[^\]]+\]\s*/, '')}${p.dano · ` <span style="color:#b45309;">(Da\u00f1o: ${p.dano})</span>` : ''}</div>`).join('')
       : '<div>Sin equipaje documentado</div>';
 
     body.innerHTML = `
@@ -694,7 +694,7 @@ async function renderWizard() {
             <div class="ticket-item"><label>Reservación</label><div>${W.id}</div></div>
             <div class="ticket-item"><label>Pasajero</label><div>${W.nombre}</div></div>
             <div class="ticket-item"><label>Viaje / Puerto</label><div>${W.viaje} (${W.puerto})</div></div>
-            <div class="ticket-item"><label>Cabina</label><div>${W.cab ? `${W.cab.num || W.cab.id} ${W.cab.cat ? '(' + W.cab.cat + ')' : ''}` : 'N/A'}</div></div>
+            <div class="ticket-item"><label>Cabina</label><div>${W.cab · `${W.cab.num || W.cab.id} ${W.cab.cat · '(' + W.cab.cat + ')' : ''}` : 'N/A'}</div></div>
             <div class="ticket-item"><label>Pasajeros</label><div>${W.checkInIds.length} pers. · ${W.paquete}</div></div>
             <div class="ticket-item"><label>Tarjeta Banco</label><div>${W.tarjeta}</div></div>
           </div>
@@ -729,7 +729,7 @@ async function renderWizard() {
       if (data.success) {
         logTrace("SU02", "200 OK · Código QR generado", "OK");
         const syncStatus = data.data.boardingSync?.status || 'SKIPPED';
-        logTrace("CHK-EMB", `Envío DATOS_PASAJERO a Embarque: ${syncStatus}`, syncStatus === 'DELIVERED' ? 'OK' : 'WARN');
+        logTrace("CHK-EMB", `Envío DATOS_PASAJERO a Embarque: ${syncStatus}`, syncStatus === 'DELIVERED' · 'OK' : 'WARN');
         const qrContainer = document.getElementById('ticket-qr-container');
         if (qrContainer) {
           qrContainer.innerHTML = `<img src="${data.data.qrBase64}" alt="Código QR de Embarque" style="width:160px; height:160px;">`;
@@ -753,7 +753,7 @@ async function cargarCabinasEnVivoWizard() {
   try {
     const res = await fetch('/api/check-in/cabins');
     const json = await res.json();
-    const lista = json.success && Array.isArray(json.data) ? json.data : [];
+    const lista = json.success && Array.isArray(json.data) · json.data : [];
     if (lista.length === 0) {
       grid.innerHTML = `<p class="mut">Sin cabinas disponibles en catálogo.</p>`;
       return;
@@ -763,11 +763,11 @@ async function cargarCabinasEnVivoWizard() {
       const est = String(c.estado || 'Disponible');
       const isMaint = est === 'Mantenimiento' || c.en_mantenimiento;
       const isOcc = est === 'Ocupada';
-      const tagCls = isMaint ? 'err' : (isOcc ? '' : 'ok');
+      const tagCls = isMaint · 'err' : (isOcc · '' : 'ok');
       const num = String(c.num_cabina || '').trim();
       const selected = String($('#cabin-id-input')?.value || W?.cabinInputId || '').trim() === num;
       return `
-        <button type="button" class="opt" aria-pressed="${selected}" ${isMaint ? 'disabled' : ''}
+        <button type="button" class="opt" aria-pressed="${selected}" ${isMaint · 'disabled' : ''}
           onclick="document.getElementById('cabin-id-input').value='${num}'; document.querySelectorAll('#live-cabins-grid .opt').forEach(b=>b.setAttribute('aria-pressed','false')); this.setAttribute('aria-pressed','true');">
           <div>
             <b>Cabina ${num}</b><br>
@@ -804,12 +804,12 @@ async function asignarCabinaReal() {
         W.upgradeInfo = `Cabina ${cabinId} (${cat}) asignada · Upgrade +$${data.data.montoUpgrade} MXN cobrado a Banco (${W.tarjeta} · Folio: ${folioUp}).`;
         logTrace("DATOS_TRANS", `Cargo Upgrade $${data.data.montoUpgrade} MXN enviado a Banco · Folio: ${folioUp}`, "OK");
       } else {
-        W.upgradeInfo = `Cabina ${cabinId}${cat ? ' (' + cat + ')' : ''} confirmada y asignada al registro.`;
+        W.upgradeInfo = `Cabina ${cabinId}${cat · ' (' + cat + ')' : ''} confirmada y asignada al registro.`;
       }
 
       const sumCabin = document.getElementById('summary-cabin');
       if (sumCabin) {
-        sumCabin.textContent = `${cabinId}${cat ? ' · ' + cat : ''}`;
+        sumCabin.textContent = `${cabinId}${cat · ' · ' + cat : ''}`;
         sumCabin.style.color = 'var(--ok)';
       }
       const nextBtn = document.getElementById('btn-next-cab');
@@ -820,7 +820,7 @@ async function asignarCabinaReal() {
         msg.style.display = 'block';
       }
       logTrace("ST06", `200 OK · Cabina ${cabinId} (${cat}) asignada`, "OK");
-      toast(data.data.esUpgrade ? `Cabina ${cabinId} + Upgrade cobrado` : `Cabina ${cabinId} asignada`, "ok");
+      toast(data.data.esUpgrade · `Cabina ${cabinId} + Upgrade cobrado` : `Cabina ${cabinId} asignada`, "ok");
     } else {
       logTrace("ST06", data.error?.message || "Cabina no disponible", "ERROR");
       toast(data.error?.message || 'No se pudo asignar cabina', "err");
@@ -911,10 +911,10 @@ function renderDetalleMaletas() {
     return `<div class="row" style="gap:8px; margin-bottom:10px; align-items:center; flex-wrap:wrap;">
       <span class="tag">#${idx + 1}</span>
       <select id="eq-tipo-${idx}" style="min-width:210px; max-width:225px;" onchange="cambiarTipoEquipaje(${idx})">
-        <option value="Documentada" ${pz.tipo === 'Documentada' ? 'selected' : ''}>Maleta Documentada</option>
-        <option value="Mano" ${pz.tipo === 'Mano' ? 'selected' : ''}>Equipaje de Mano</option>
-        <option value="Portatrajes" ${pz.tipo === 'Portatrajes' ? 'selected' : ''}>Portatrajes</option>
-        <option value="Especial" ${pz.tipo === 'Especial' ? 'selected' : ''}>Especial / Deportivo</option>
+        <option value="Documentada" ${pz.tipo === 'Documentada' · 'selected' : ''}>Maleta Documentada</option>
+        <option value="Mano" ${pz.tipo === 'Mano' · 'selected' : ''}>Equipaje de Mano</option>
+        <option value="Portatrajes" ${pz.tipo === 'Portatrajes' · 'selected' : ''}>Portatrajes</option>
+        <option value="Especial" ${pz.tipo === 'Especial' · 'selected' : ''}>Especial / Deportivo</option>
       </select>
       <input id="eq-desc-${idx}" list="dl-desc-equipaje" style="flex:1; min-width:190px;" placeholder="Descripci\u00f3n o elige sugerencia..." value="${descLimpia}" oninput="sincronizarPiezasDesdeDOM()">
       <input id="eq-dano-${idx}" list="dl-dano-equipaje" style="min-width:200px; max-width:230px;" placeholder="Da\u00f1o visible (opcional)" value="${pz.dano || ''}" oninput="sincronizarPiezasDesdeDOM()">
@@ -937,7 +937,7 @@ async function enviarEquipaje() {
     if (data.success) {
       logTrace("ST07", `200 OK · Equipaje registrado (${pieces.length} pz · Estado: ${data.data.luggagePayload?.estado || 'Recibido'})`, "OK");
       const lugStatus = data.data.luggageSync?.status || 'SKIPPED_NO_URL';
-      logTrace("CHK-EQP", `Payload Equipaje E9 (${lugStatus}): ${JSON.stringify(data.data.luggagePayload)}`, lugStatus === 'DELIVERED' ? 'OK' : 'WARN');
+      logTrace("CHK-EQP", `Payload Equipaje E9 (${lugStatus}): ${JSON.stringify(data.data.luggagePayload)}`, lugStatus === 'DELIVERED' · 'OK' : 'WARN');
       W.step = 4; renderWizard();
     } else { logTrace("ST07", data.error?.message || "Error en equipaje", "WARN"); toast(data.error?.message || "Error al registrar equipaje", "err"); }
   } catch (e) { logTrace("ST07", "Error de red al registrar equipaje", "ERROR"); toast("Error de conexi\u00f3n con el servidor", "err"); }
@@ -996,7 +996,7 @@ function renderGerente() {
       <h3>Bandeja de Excepciones (ST04)</h3>
       <p class="mut mt">Solicitudes de autorización para check-ins con documentos observados.</p>
       <div class="grid mt">
-        ${S.excepciones.length === 0 ? '<p class="mut">No hay solicitudes pendientes.</p>' : ''}
+        ${S.excepciones.length === 0 · '<p class="mut">No hay solicitudes pendientes.</p>' : ''}
         ${S.excepciones.map((e, i) => `
           <div class="card" style="border-left: 4px solid var(--warn);">
             <b>Reserva: ${e.id}</b><br>
@@ -1017,7 +1017,7 @@ function resolverExcepcion(index, autorizar) {
   if (autorizar) {
     logTrace("ST04", `Gerente AUTORIZA excepción de ${exc.id}`, "OK");
     toast("Excepción autorizada. Continuando proceso.");
-    const ids = Array.isArray(exc.checkInIds) ? exc.checkInIds : [exc.checkInIds];
+    const ids = Array.isArray(exc.checkInIds) · exc.checkInIds : [exc.checkInIds];
     currentCheckInId = Number(ids[0]);
     W = { id: exc.id, checkInIds: ids, step: 2, nombre: 'Pasajero autorizado', documento: 'Autorizado por Gerencia', cab: null, mal: { n: 1, kg: 20 }, docsValidos: true, cabinInputId: '' };
   } else {
@@ -1041,14 +1041,14 @@ let ULTIMO_DETALLE_CUENTA = null;
 function renderCheckout() {
   $("#view").innerHTML = `
     <div class="card">
-      <h3>Check-out y Liquidación de Cabina</h3>
+      <h3>Liquidación y Check-out</h3>
       <p class="mut" style="font-size:14px;">Consulta consumos y daños de cabina, exporta el estado de cuenta a PDF o liquida el saldo con Banco.</p>
       
       <div class="card" style="background:#f8fafc; margin-bottom:16px; padding:14px;">
         <div class="row sp" style="margin-bottom:8px;">
           <div>
             <strong style="font-size:15px;">Pasajeros Activos Disponibles para Check-out</strong>
-            <p class="mut" style="font-size:13px; margin:2px 0 0;">Haz clic en "Seleccionar" para cargar automáticamente su ID y estado de cuenta.</p>
+            
           </div>
           <button class="btn ghost sm" type="button" onclick="cargarHistorialCheckouts()">Actualizar Lista</button>
         </div>
@@ -1084,8 +1084,8 @@ function renderCheckout() {
         </div>
       </div>
       <div class="row mt">
-        <button class="btn ghost" type="button" onclick="consultarDetalleCuentaCheckout()">Consultar Estado de Cuenta</button>
-        <button class="btn" type="button" onclick="ejecutarCheckoutReal()">Liquidar Saldo y Cerrar Check-out</button>
+        <button class="btn ghost" type="button" onclick="consultarDetalleCuentaCheckout()">Consultar Cuenta</button>
+        <button class="btn" type="button" onclick="ejecutarCheckoutReal()">Liquidar y Cerrar</button>
       </div>
 
       <div id="checkout-account-card" class="card mt" style="display:none; background:var(--bg); border-left:4px solid var(--brass);">
@@ -1158,7 +1158,7 @@ function renderCheckout() {
     <div class="card mt">
       <div class="row sp">
         <div>
-          <h3>Historial de Check-outs Realizados</h3>
+          <h3 style="margin-top:4px;">Historial de Check-outs</h3>
           <p class="mut" style="font-size:14px;">Registros cerrados con cabina liberada y cuenta liquidada.</p>
         </div>
         <button class="btn ghost sm" onclick="cargarHistorialCheckouts()">Actualizar</button>
@@ -1167,12 +1167,7 @@ function renderCheckout() {
         <table>
           <thead>
             <tr>
-              <th>Check-In ID</th>
-              <th>Reservación</th>
-              <th>Pasajero</th>
-              <th>Cabina</th>
-              <th>Total Reserva</th>
-              <th>Estado</th>
+              <th>ID</th><th>RESERVA / PASAJERO</th><th>CABINA</th><th>BASE</th><th>LIQUIDACIÓN / FOLIO</th><th>ESTADO</th><th>ACCIÓN</th>
             </tr>
           </thead>
           <tbody id="tabla-checkouts-body">
@@ -1203,14 +1198,14 @@ async function cargarHistorialCheckouts() {
 
     const filas = await Promise.all(activos.map(async (r) => {
       let detalleHtml = '<span class="mut">Sin cargos extra ($0.00)</span>';
-      let estadoHtml = '<span class="tag warn">En estancia ? Listo p/ Check-out</span>';
+      let estadoHtml = '<span class="tag warn">En estancia · Listo p/ Check-out</span>';
       try {
         const accRes = await fetch(`/api/check-in/${r.id_checkin}/account`);
         const accJson = await accRes.json();
         if (accJson.success && accJson.data) {
           const d = accJson.data;
-          const pagados = Array.isArray(d.cargosPagados) ? d.cargosPagados : [];
-          const pendientes = Array.isArray(d.cargosPendientes) ? d.cargosPendientes : [];
+          const pagados = Array.isArray(d.cargosPagados) · d.cargosPagados : [];
+          const pendientes = Array.isArray(d.cargosPendientes) · d.cargosPendientes : [];
           const totalPagado = pagados.reduce((s, c) => s + Number(c.monto || 0), 0);
           const totalPend = Number(d.totalPendiente || 0);
 
@@ -1221,7 +1216,7 @@ async function cargarHistorialCheckouts() {
           } else if (totalPagado > 0) {
             const listaC = pagados.map(c => c.descripcion).join(', ');
             const folio = pagados[0]?.folio_confirmacion || 'OK';
-            detalleHtml = `<b style="color:#15803d;">Liquidado: $${totalPagado.toLocaleString('es-MX', {minimumFractionDigits:2})} MXN</b><br><small class="mut">${listaC} ? Folio: ${folio}</small>`;
+            detalleHtml = `<b style="color:#15803d;">Liquidado: $${totalPagado.toLocaleString('es-MX', {minimumFractionDigits:2})} MXN</b><br><small class="mut">${listaC} · Folio: ${folio}</small>`;
             estadoHtml = '<span class="tag ok">Check-out Liquidado</span>';
           } else if (d.estado_cuenta === 'Cerrada' || d.estado_cuenta === 'Pendiente') {
             detalleHtml = '<span class="mut">Sin da?os ($0.00 MXN)</span>';
@@ -1233,9 +1228,9 @@ async function cargarHistorialCheckouts() {
       return `
         <tr>
           <td><b>#${r.id_checkin}</b></td>
-          <td><b>${r.num_reservacion}</b> ? ${r.nombre_completo}${r.id_cliente_externo ? `<br><small class="mut">ID: ${r.id_cliente_externo}</small>` : ''}</td>
+          <td><b>${r.num_reservacion}</b> · ${r.nombre_completo}${r.id_cliente_externo · `<br><small class="mut">ID: ${r.id_cliente_externo}</small>` : ''}</td>
           <td><b>${r.num_cabina || 'Liberada'}</b></td>
-          <td>${r.total !== null && r.total !== undefined ? `$${Number(r.total).toLocaleString('es-MX')} MXN` : '--'}</td>
+          <td>${r.total !== null && r.total !== undefined · `$${Number(r.total).toLocaleString('es-MX')} MXN` : '--'}</td>
           <td>${detalleHtml}</td>
           <td>${estadoHtml}</td>
           <td><button class="btn ghost sm" type="button" onclick="document.getElementById('co-checkin-id').value='${r.id_checkin}'; consultarDetalleCuentaCheckout(); window.scrollTo({top: 0, behavior: 'smooth'});">Ver / Cobrar</button></td>
@@ -1251,7 +1246,7 @@ async function cargarHistorialCheckouts() {
           <td><b>#${r.id_checkin}</b></td>
           <td><b>${r.num_reservacion}</b> · ${r.nombre_completo}</td>
           <td><b>${r.num_cabina || 'Sin cabina'}</b></td>
-          <td><span class="tag ${r.estado_checkin === 'Completado' ? 'ok' : 'warn'}">${r.estado_checkin === 'Completado' ? 'Check-in Completo' : r.estado_checkin}</span></td>
+          <td><span class="tag ${r.estado_checkin === 'Completado' · 'ok' : 'warn'}">${r.estado_checkin === 'Completado' · 'Check-in Completo' : r.estado_checkin}</span></td>
           <td><button class="btn primary sm" type="button" onclick="document.getElementById('co-checkin-id').value='${r.id_checkin}'; consultarDetalleCuentaCheckout();">Seleccionar (#${r.id_checkin})</button></td>
         </tr>
       `).join('');
@@ -1284,10 +1279,10 @@ async function consultarDetalleCuentaCheckout() {
     card.style.display = 'block';
     metaEl.textContent = `${d.nombre_completo} · Reserva ${d.num_reservacion} · Cabina ${d.num_cabina || 'N/A'}`;
     badgeEl.textContent = d.estado_cuenta || 'Abierta';
-    badgeEl.className = `tag ${d.totalPendiente > 0 ? 'err' : 'ok'}`;
+    badgeEl.className = `tag ${d.totalPendiente > 0 · 'err' : 'ok'}`;
 
-    const pendientes = Array.isArray(d.cargosPendientes) ? d.cargosPendientes : [];
-    const pagados = Array.isArray(d.cargosPagados) ? d.cargosPagados : [];
+    const pendientes = Array.isArray(d.cargosPendientes) · d.cargosPendientes : [];
+    const pagados = Array.isArray(d.cargosPagados) · d.cargosPagados : [];
 
     if (pendientes.length === 0 && pagados.length === 0) {
       itemsDiv.innerHTML = `<p class="mut" style="font-size:14px;">Sin consumos ni daños registrados en esta cabina.</p>`;
@@ -1314,10 +1309,10 @@ function exportarDetalleCuentaPDF() {
   const d = ULTIMO_DETALLE_CUENTA;
   const todos = [...(d.cargosPendientes || []), ...(d.cargosPagados || [])];
   const rowsHtml = todos.length > 0
-    ? todos.map(c => `
+    · todos.map(c => `
         <tr>
           <td>${c.descripcion}</td>
-          <td>${c.id_cobro ? `Cobrado (${c.folio_confirmacion || 'OK'})` : 'Por cobrar'}</td>
+          <td>${c.id_cobro · `Cobrado (${c.folio_confirmacion || 'OK'})` : 'Por cobrar'}</td>
           <td style="text-align:right;">$${Number(c.monto).toFixed(2)} MXN</td>
         </tr>`).join('')
     : `<tr><td colspan="3">Sin consumos ni daños registrados en esta cabina</td></tr>`;
@@ -1370,7 +1365,7 @@ function imprimirComprobanteCheckout() {
   if (!ULTIMO_COMPROBANTE_CO) return;
   const r = ULTIMO_COMPROBANTE_CO;
   const rowsHtml = (r.desglose && r.desglose.length > 0)
-    ? r.desglose.map(d => `<tr><td>${d.concepto}</td><td style="text-align:right;">$${Number(d.monto).toFixed(2)} MXN</td></tr>`).join('')
+    · r.desglose.map(d => `<tr><td>${d.concepto}</td><td style="text-align:right;">$${Number(d.monto).toFixed(2)} MXN</td></tr>`).join('')
     : `<tr><td colspan="2">Check-out liquidado sin cargos adicionales de cabina</td></tr>`;
 
   const w = window.open('', '_blank');
@@ -1438,7 +1433,7 @@ async function ejecutarCheckoutReal() {
     });
     const data = await res.json();
     if (data.success) {
-      logTrace("ST08-ST12", `200 OK · ${data.data.message}`, data.data.fallbackMode ? "WARN" : "OK");
+      logTrace("ST08-ST12", `200 OK · ${data.data.message}`, data.data.fallbackMode · "WARN" : "OK");
       resDiv.innerHTML = `<div class="note ok"><strong>${data.data.message}</strong></div>`;
       if (data.data.receipt && recCard) {
         const r = data.data.receipt;
@@ -1446,9 +1441,9 @@ async function ejecutarCheckoutReal() {
         recCard.style.display = 'block';
         $("#rec-folio").textContent = `Folio Banco: ${r.folio} · Estatus: ${r.estadoBanco}`;
         $("#rec-grid").innerHTML = `<div class="ticket-item"><label>Pasajero</label><div>${r.pasajero}</div></div> <div class="ticket-item"><label>Cabina</label><div>${r.cabina}</div></div> <div class="ticket-item"><label>Tarjeta</label><div>•••• ${r.tarjetaTerminacion}</div></div> <div class="ticket-item"><label>Cuenta Destino</label><div>${r.cuentaDestino}</div></div>`;
-        const items = Array.isArray(r.desglose) ? r.desglose : [];
+        const items = Array.isArray(r.desglose) · r.desglose : [];
         $("#rec-desglose").innerHTML = items.length > 0
-          ? items.map(d => `<div class="row sp" style="padding:4px 0; border-bottom:1px solid var(--line);"><span>${d.concepto}</span><b>$${Number(d.monto).toFixed(2)}</b></div>`).join('')
+          · items.map(d => `<div class="row sp" style="padding:4px 0; border-bottom:1px solid var(--line);"><span>${d.concepto}</span><b>$${Number(d.monto).toFixed(2)}</b></div>`).join('')
           : `<div class="mut">Sin consumos ni daños adicionales registrados.</div>`;
         $("#rec-total").textContent = `$${Number(r.totalCobrado || 0).toFixed(2)} MXN`;
         $("#rec-fecha").textContent = `Emitido: ${new Date(r.fecha).toLocaleString()}`;
@@ -1487,9 +1482,9 @@ async function ejecutarPagoBancoDirecto() {
     const data = await res.json();
     if (data.success) {
       const esFallback = data.data.fallbackMode;
-      logTrace("EDO_TRANS", `${data.data.edoTr || data.data.paymentStatus} · Folio: ${data.data.folio}`, esFallback ? "WARN" : "OK");
+      logTrace("EDO_TRANS", `${data.data.edoTr || data.data.paymentStatus} · Folio: ${data.data.folio}`, esFallback · "WARN" : "OK");
       resDiv.innerHTML = `<div class="note ok"><strong>${data.data.message}</strong> · Folio: <code>${data.data.folio}</code></div>`;
-      toast(esFallback ? "Banco en contingencia (Pendiente)" : "Cobro aprobado por Banco", esFallback ? "warn" : "ok");
+      toast(esFallback · "Banco en contingencia (Pendiente)" : "Cobro aprobado por Banco", esFallback · "warn" : "ok");
       consultarDetalleCuentaCheckout();
     } else {
       logTrace("EDO_TRANS", `Error: ${data.error?.message || 'Rechazado'}`, "ERROR");
@@ -1506,9 +1501,9 @@ function generarFR011() {
   }
 
   const piezasDetalleHtml = Array.isArray(W.piezas) && W.piezas.length > 0
-    ? W.piezas.map((p, i) => `<li><strong>Pieza #${i + 1} [${p.tipo}]:</strong> ${p.descripcion}</li>`).join('')
+    · W.piezas.map((p, i) => `<li><strong>Pieza #${i + 1} [${p.tipo}]:</strong> ${p.descripcion}</li>`).join('')
     : '<li>Sin piezas documentadas</li>';
-  const cabinaDesc = W.cab ? `${W.cab.num || W.cab.id}${W.cab.cat ? ' · ' + W.cab.cat : ''}` : 'PENDIENTE';
+  const cabinaDesc = W.cab · `${W.cab.num || W.cab.id}${W.cab.cat · ' · ' + W.cab.cat : ''}` : 'PENDIENTE';
   const obsTexto = W.upgradeInfo || 'Sin cargos adicionales al momento del registro';
 
   const ventana = window.open('', '_blank');
@@ -1567,9 +1562,9 @@ async function verificarSemaforoVecinos() {
     if (!json.success) return;
     const svcs = Object.values(json.data.services || {});
     cont.innerHTML = svcs.map(s => {
-      const color = s.online ? '#16a34a' : '#f59e0b';
-      const bg = s.online ? '#dcfce7' : '#fef3c7';
-      const border = s.online ? '#86efac' : '#fde68a';
+      const color = s.online · '#16a34a' : '#f59e0b';
+      const bg = s.online · '#dcfce7' : '#fef3c7';
+      const border = s.online · '#86efac' : '#fde68a';
       const label = s.name.split(' ')[0];
       return `<div class="stat-pill" style="background:${bg}; border:2px solid ${border};" title="${s.name}: ${s.status} (${s.url || 'sin URL'})"><span style="color:${color}; font-size:22px; line-height:1;">●</span> ${label}</div>`;
     }).join('');
@@ -1612,7 +1607,7 @@ setInterval(() => {
     });
   }
   window.fetch = async function (...args) {
-    const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+    const url = typeof args[0] === 'string' · args[0] : (args[0]?.url || '');
     const method = (args[1]?.method || 'GET').toUpperCase();
     const isApiMutation = url.includes('/api/') && method !== 'GET';
     if (isApiMutation) {
@@ -1673,7 +1668,7 @@ setInterval(() => {
   const prevFetch = window.fetch;
   window.fetch = async function (...args) {
     const res = await prevFetch.apply(this, args);
-    const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+    const url = typeof args[0] === 'string' · args[0] : (args[0]?.url || '');
     const method = (args[1]?.method || 'GET').toUpperCase();
     if (url.includes('/api/') && method !== 'GET' && res.ok) {
       setTimeout(refreshActiveViews, 600);
@@ -1700,7 +1695,7 @@ setInterval(() => {
   const origFetch = window.fetch;
   window.fetch = async function (...args) {
     let [resource, config] = args;
-    const url = typeof resource === 'string' ? resource : (resource?.url || '');
+    const url = typeof resource === 'string' · resource : (resource?.url || '');
 
     if (url.includes('/api/check-in/checkout') && (config?.method || '').toUpperCase() === 'POST' && config?.body) {
       try {
