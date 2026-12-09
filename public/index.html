@@ -236,6 +236,53 @@ header.page-header { display: flex; justify-content: space-between; align-items:
   body { background: #fff; color: #000; }
   .ticket-header h2 { color: #000; }
 }
+
+/* --- POLISH VISUAL MODERNO --- */
+#view { padding-bottom: 88px; }
+ul.steps {
+  display: flex;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 18px 0;
+  flex-wrap: wrap;
+}
+ul.steps li {
+  flex: 1;
+  min-width: 140px;
+  text-align: center;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all .2s ease;
+}
+ul.steps li.cur {
+  background: #0f3d3e;
+  color: #ffffff;
+  border-color: #0f3d3e;
+  box-shadow: 0 4px 12px rgba(15, 61, 62, 0.18);
+}
+ul.steps li.done {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+.ticket-qr {
+  border-top: 2px dashed #cbd5e1;
+  margin-top: 14px;
+  padding-top: 16px;
+  position: relative;
+}
+button[onclick*="toggleTrace"], #trace-fab, .trace-btn {
+  font-size: 12px !important;
+  padding: 7px 13px !important;
+  opacity: 0.92;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.2) !important;
+}
 </style>
 </head>
 <body>
@@ -389,7 +436,7 @@ function renderInicio() {
     </div>
 
     <div class="card">
-      <h3>Iniciar Check-in por Código de Reservación (ST01)</h3>
+      <h3>Iniciar Check-in por Código de Reservación</h3>
       <p class="mut mt"></p>
       <div class="row mt">
         <input id="group-code-input" type="text" placeholder="Ej. RES-1001" style="max-width:320px;" onkeydown="if(event.key==='Enter') buscarEIniciarCheckin()">
@@ -567,7 +614,7 @@ async function renderWizard() {
 
   $("#view").innerHTML = `
     <ul class="steps">
-      ${steps.map((s, i) => `<li class="${i + 1 < W.step ? 'done' : i + 1 === W.step ? 'cur' : ''}">${i + 1}. ${s}</li>`).join("")}
+      ${steps.map((s, i) => `<li class="${i + 1 < W.step ? 'done' : i + 1 === W.step ? 'cur' : ''}">${i + 1 < W.step ? "✓ " + s : (i + 1) + ". " + s}</li>`).join("")}
     </ul>
 
     <div class="wizard-layout">
@@ -609,15 +656,15 @@ async function renderWizard() {
   if (W.step === 1) {
     body.innerHTML = `
       <div class="card">
-        <h3>Paso 1: Confirmar con Microservicio de Reservaciones (ST05)</h3>
-        <p class="mut mt">Envía la solicitud de validación al equipo de Reservaciones para obtener visto bueno.</p>
+        <h3>Paso 1: Validar Reservación</h3>
+        <p class="mut mt">Confirma la vigencia de la reservación antes de asignar cabina.</p>
         <div class="row mt">
-          <button class="btn warn sm" onclick="documentoInvalido()">Reportar Documento Inválido (ST03)</button>
+          <button class="btn warn sm" onclick="documentoInvalido()">Reportar Documento Inválido</button>
           <button class="btn ghost sm" onclick="generarFR011()">Exportar Formato FR011</button>
         </div>
         <div class="row sp mt">
           <button class="btn ghost" onclick="W = null; renderInicio()">Cancelar</button>
-          <button class="btn" onclick="enviarAReservaciones()">Enviar a Reservaciones (ST05)</button>
+          <button class="btn" onclick="enviarAReservaciones()">Enviar a Reservaciones</button>
         </div>
       </div>
     `;
@@ -626,7 +673,7 @@ async function renderWizard() {
       <div class="card">
         <div class="row sp">
           <div>
-            <h3>Paso 2: Consultar y Asignar Cabina (ST06)</h3>
+            <h3>Paso 2: Consultar y Asignar Cabina</h3>
             <p class="mut mt">Catálogo sincronizado con <b>Cabinas (Equipo 10)</b>: números <code>101</code> a <code>108</code>. Paquete contratado: <b>${W.paquete}</b>.</p>
           </div>
           <button class="btn ghost sm" type="button" onclick="cargarCabinasEnVivoWizard()">Actualizar Disponibilidad</button>
@@ -661,8 +708,8 @@ async function renderWizard() {
       <div class="card">
         <div class="row sp">
           <div>
-            <h3>Paso 3: Registro de Equipaje Pieza por Pieza (ST07)</h3>
-            <p class="mut mt">Agrega o quita cada maleta y especifica su tipo y descripción. Se envía a Equipaje/Embarque sin kilos.</p>
+            <h3>Paso 3: Registro de Equipaje</h3>
+            <p class="mut mt">Agrega cada pieza, selecciona su tipo e indica si presenta algún daño visible.</p>
           </div>
           <button class="btn sm" type="button" onclick="agregarPiezaEquipaje()">+ Agregar Pieza</button>
         </div>
@@ -962,7 +1009,7 @@ function renderGerente() {
     </div>
 
     <div class="card">
-      <h3>Bandeja de Excepciones (ST04)</h3>
+      <h3>Bandeja de Excepciones</h3>
       <p class="mut mt">Solicitudes de autorización para check-ins con documentos observados.</p>
       <div class="grid mt">
         ${S.excepciones.length === 0 ? '<p class="mut">No hay solicitudes pendientes.</p>' : ''}
