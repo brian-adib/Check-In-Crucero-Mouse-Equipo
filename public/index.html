@@ -1231,11 +1231,15 @@ async function cargarHistorialCheckouts() {
     }));
 
     tbody.innerHTML = filas.join('');
-    const tbodyDisp = document.getElementById('tabla-checkouts-disponibles-body'); const pend = activos.filter(x => !x._cerrada && x.num_cabina && String(x.estado_reserva || '').toLowerCase() !== 'finalizada');
+        const tbodyDisp = document.getElementById('tabla-checkouts-disponibles-body');
     if (tbodyDisp) {
-      const pendientesCheckout = activos.filter(r => !r.checkout_completado && String(r.estado_cuenta || '').toLowerCase() !== 'cerrada' && String(r.estado_reserva || '').toLowerCase() !== 'finalizada');
-      tbodyDisp.innerHTML = pendientesCheckout.length > 0
-        ? pendientesCheckout.map(r => `
+      const disponibles = activos.filter(r => {
+        const edoCta = String(r.estado_cuenta || '').toLowerCase();
+        return !r._cerrada && edoCta !== 'cerrada' && edoCta !== 'pendiente';
+      });
+      tbodyDisp.innerHTML = disponibles.length === 0
+        ? '<tr><td colspan="5" class="mut">No hay pasajeros pendientes de check-out.</td></tr>'
+        : disponibles.map(r => `
         <tr>
           <td><b>#${r.id_checkin}</b></td>
           <td><b>${r.num_reservacion}</b> · ${r.nombre_completo}</td>
@@ -1243,8 +1247,7 @@ async function cargarHistorialCheckouts() {
           <td><span class="tag ${r.estado_checkin === 'Completado' ? 'ok' : 'warn'}">${r.estado_checkin === 'Completado' ? 'Check-in Completo' : r.estado_checkin}</span></td>
           <td><button class="btn primary sm" type="button" onclick="document.getElementById('co-checkin-id').value='${r.id_checkin}'; consultarDetalleCuentaCheckout();">Seleccionar (#${r.id_checkin})</button></td>
         </tr>
-      `).join('')
-        : '<tr><td colspan="5" class="mut">No hay pasajeros pendientes de check-out.</td></tr>';
+      `).join('');
     }
   } catch {
     tbody.innerHTML = '<tr><td colspan="7" class="mut">Error de conexi?n al consultar check-outs.</td></tr>';
