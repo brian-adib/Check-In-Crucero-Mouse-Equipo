@@ -1184,13 +1184,13 @@ async function cargarHistorialCheckouts() {
     }
     const activos = data.data.filter(r => r.id_checkin); const disponibles = [];
     if (activos.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" class="mut">A?n no hay pasajeros registrados para check-out.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="mut">Aún no hay pasajeros registrados para check-out.</td></tr>';
       return;
     }
 
     const filas = await Promise.all(activos.map(async (r) => {
       let detalleHtml = '<span class="mut">Sin cargos extra ($0.00)</span>';
-      let estadoHtml = '<span class="tag warn">En estancia ? Listo p/ Check-out</span>';
+      let estadoHtml = '<span class="tag warn">En estancia · Listo p/ Check-out</span>';
       try {
         const accRes = await fetch(`/api/check-in/${r.id_checkin}/account`);
         const accJson = await accRes.json();
@@ -1208,11 +1208,11 @@ async function cargarHistorialCheckouts() {
           } else if (totalPagado > 0) {
             const listaC = pagados.map(c => c.descripcion).join(', ');
             const folio = pagados[0]?.folio_confirmacion || 'OK';
-            detalleHtml = `<b style="color:#15803d;">Liquidado: $${totalPagado.toLocaleString('es-MX', {minimumFractionDigits:2})} MXN</b><br><small class="mut">${listaC} ? Folio: ${folio}</small>`;
+            detalleHtml = `<b style="color:#15803d;">Liquidado: $${totalPagado.toLocaleString('es-MX', {minimumFractionDigits:2})} MXN</b><br><small class="mut">${listaC} · Folio: ${folio}</small>`;
             estadoHtml = '<span class="tag ok">Check-out Liquidado</span>'; r._cerrada = true;
           } else if (d.estado_cuenta === 'Cerrada' || d.estado_cuenta === 'Pendiente') {
-            detalleHtml = '<span class="mut">Sin da?os ($0.00 MXN)</span>';
-            estadoHtml = '<span class="tag ok">Check-out Cerrado</span>';
+            detalleHtml = '<span class="mut">Sin cargos extra ($0.00 MXN)</span>';
+            estadoHtml = '<span class="tag ok">Check-out Cerrado</span>'; r._cerrada = true;
           }
         }
       } catch (_) {}
@@ -1220,7 +1220,7 @@ async function cargarHistorialCheckouts() {
       return `
         <tr>
           <td><b>#${r.id_checkin}</b></td>
-          <td><b>${r.num_reservacion}</b> ? ${r.nombre_completo}${r.id_cliente_externo ? `<br><small class="mut">ID: ${r.id_cliente_externo}</small>` : ''}</td>
+          <td><b>${r.num_reservacion}</b> · ${r.nombre_completo}${r.id_cliente_externo ? `<br><small class="mut">ID: ${r.id_cliente_externo}</small>` : ''}</td>
           <td><b>${r.num_cabina || 'Liberada'}</b></td>
           <td>${r.total !== null && r.total !== undefined ? `$${Number(r.total).toLocaleString('es-MX')} MXN` : '--'}</td>
           <td>${detalleHtml}</td>
@@ -1231,7 +1231,7 @@ async function cargarHistorialCheckouts() {
     }));
 
     tbody.innerHTML = filas.join('');
-    const tbodyDisp = document.getElementById('tabla-checkouts-disponibles-body'); const pend = activos.filter(x => !x._cerrada);
+    const tbodyDisp = document.getElementById('tabla-checkouts-disponibles-body'); const pend = activos.filter(x => !x._cerrada && x.num_cabina && String(x.estado_reserva || '').toLowerCase() !== 'finalizada');
     if (tbodyDisp) {
       const pendientesCheckout = activos.filter(r => !r.checkout_completado && String(r.estado_cuenta || '').toLowerCase() !== 'cerrada' && String(r.estado_reserva || '').toLowerCase() !== 'finalizada');
       tbodyDisp.innerHTML = pendientesCheckout.length > 0
