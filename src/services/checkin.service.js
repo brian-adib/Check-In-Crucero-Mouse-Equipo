@@ -1075,21 +1075,18 @@ export const registerLuggage = async (data) => {
     for (let i = 0; i < totalIterar; i++) {
       const piezaActual = listaPiezas ? listaPiezas[i] : null;
       const etiqueta = `TAG-${idRegistro}-${i + 1}`;
-            const tipoTxt = piezaActual?.tipo ? `[${piezaActual.tipo}] ` : '';
-      const descRaw = String(piezaActual?.descripcion || '').trim();
-      const yaTienePrefijo = /^\[[^\]]+\]/.test(descRaw);
-      const descripcion = (
-        descRaw
-          ? `${yaTienePrefijo ? '' : tipoTxt}${descRaw}`
-          : `Maleta ${i + 1} de ${totalIterar}`
-      ).slice(0, 100);
-
+      const tipoClean = String(piezaActual?.tipo || 'Documentada').trim();
+      const descRaw = String(piezaActual?.descripcion || '').trim().replace(/^\[[^\]]+\]\s*/, '');
+      const danoRaw = String(piezaActual?.dano || '').trim().replace(/,/g, ' ');
+      const nombreBase = descRaw || `Maleta ${i + 1}`;
+      const descripcion = `[${tipoClean}] ${nombreBase}${danoRaw ? ` (${danoRaw})` : ''}`.slice(0, 120);
 
       piezasRegistradas.push({
         etiqueta,
-        tipo: piezaActual?.tipo || 'Estandar',
+        tipo: tipoClean,
         descripcion,
-        estado: 'Registrada',
+        dano: danoRaw || null,
+        estado: danoRaw ? 'Con dano visible' : 'Registrada',
       });
     }
 
@@ -1101,8 +1098,6 @@ export const registerLuggage = async (data) => {
     );
     idEnvio = envRes.rows[0].id_envio;
 
-
-
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK');
@@ -1111,21 +1106,21 @@ export const registerLuggage = async (data) => {
     client.release();
   }
 
-  // Payload oficial Interfaz 10 + tabla de piezas hacia E9 Equipaje (SIN KILOS)
-  // Contrato oficial Equipo 9 (POST https://vercel.app)
+  const noPiezasFinal = Math.max(1, piezasRegistradas.length || cantidadPiezas);
+  const tieneDanoVisible = piezasRegistradas.some((pz) => Boolean(pz.dano && pz.dano.trim() !== ''));
   const luggagePayload = {
     id_cabina: String(infoRegistro.num_cabina || 'PENDIENTE'),
-    horaRecepcion: new Date().toISOString(),
+    horaRecepcion: new Date().toISOString().slice(0, 19),
     noReservacion: String(infoRegistro.num_reservacion || `RES-${idRegistro}`),
     nombreCompleto: String(infoRegistro.nombre_completo || 'Pasajero'),
     id_cliente: String(infoRegistro.id_cliente_externo || infoRegistro.id_pasajero || idRegistro),
+    noPiezas: noPiezasFinal,
     tipoEquipaje:
       piezasRegistradas.length > 0
-        ? `${cantidadPiezas} pieza(s): ${piezasRegistradas.map((pz) => pz.descripcion).join(', ')}`
-        : `${cantidadPiezas} pieza(s) Estandar`,
-    estado: 'Recibido',
+        ? `${noPiezasFinal} pieza(s): ${piezasRegistradas.map((pz) => pz.descripcion).join(', ')}`
+        : `${noPiezasFinal} pieza(s): [Documentada] Maleta estandar`,
+    estado: tieneDanoVisible ? 'Con da\u00f1o visible' : 'Recibido',
   };
-
 
   const targetLuggageUrl = (process.env.LUGGAGE_URL || LUGGAGE_URL).trim();
   let luggageSync = { sent: false, status: 'SKIPPED_NO_URL' };
