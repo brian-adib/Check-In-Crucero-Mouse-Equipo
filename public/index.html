@@ -1507,8 +1507,14 @@ async function ejecutarCheckoutReal() {
       consultarDetalleCuentaCheckout();
       cargarHistorialCheckouts();
     } else {
-      logTrace("ST08-ST12", `Error: ${data.error?.message || 'Fallo'}`, "ERROR");
-      resDiv.innerHTML = `<div class="note err">❌ ${data.error?.message || 'Error en Check-out'}</div>`;
+      const errMsg = data.error?.message || "Error en Check-out";
+      logTrace("ST08-ST12", `Rechazo Banco: ${errMsg}`, "ERROR");
+      resDiv.innerHTML = `<div class="note err"><b>${errMsg}</b><br><small>La cuenta sigue abierta. Ingresa una nueva tarjeta y CVV arriba para reintentar el cobro.</small></div>`;
+      toast(errMsg, "err");
+      const inpCard = document.getElementById("co-doc");
+      const inpCvv = document.getElementById("co-cvv");
+      if (inpCvv) inpCvv.value = "";
+      if (inpCard) { inpCard.value = ""; inpCard.focus(); }
     }
   } catch {
     logTrace("ST08-ST12", "Error de red en Check-out", "ERROR");
