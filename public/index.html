@@ -492,6 +492,43 @@ function renderInicio() {
   cargarReservacionesNeon();
 }
 
+
+async function abrirPaseRapido(checkInId) {
+  try {
+    const res = await fetch(`/api/check-in/boarding-pass/${checkInId}`);
+    const json = await res.json();
+    if (!json.success) return toast(json.error?.message || 'No se pudo cargar el pase', 'err');
+    const bp = json.data;
+    const win = window.open('', '_blank', 'width=460,height=640');
+    win.document.write(`<html><head><title>Boarding Pass ${bp.reservacion}</title><style>body{font-family:Arial,sans-serif;padding:24px;text-align:center;color:#111}.box{border:2px solid #0f3d3e;border-radius:12px;padding:18px}.grid{text-align:left;margin:14px 0;font-size:14px;line-height:1.7}.qr{border-top:2px dashed #cbd5e1;padding-top:14px;margin-top:12px}</style></head><body><div class="box"><h2>Crucero Mouse</h2><small>Pase de Abordar Oficial (FR011)</small><div class="grid"><b>Reservación:</b> ${bp.reservacion}<br><b>Pasajero:</b> ${bp.pasajero}<br><b>Cabina:</b> ${bp.cabina}<br><b>Viaje:</b> ${bp.viaje} (${bp.puertoSalida})<br><b>Equipaje:</b> ${bp.equipaje}</div><div class="qr"><img src="${bp.qrBase64}" width="180" height="180"><br><small>Check-In #${bp.checkInId} · ${bp.estado}</small></div></div></body></html>`);
+    win.document.close();
+    setTimeout(() => win.print(), 350);
+  } catch (e) { toast('Error al abrir Pase QR', 'err'); }
+}
+function descargarFR011DesdeTabla(checkInId) {
+  const r = (RESERVACIONES_CACHE || []).find(x => Number(x.id_checkin) === Number(checkInId));
+  if (!r) return toast('Reserva no encontrada', 'warn');
+  W = { id: r.num_reservacion, nombre: r.nombre_completo, idCliente: r.id_cliente_externo || r.id_pasajero, viaje: r.nombre_viaje || 'Crucero', puerto: r.puerto_salida || 'Puerto', salida: String(r.fecha_embarque || '').slice(0,10), paquete: r.paquete || 'Estándar', tarjeta: r.ultimos4_tarj ? '**** ' + r.ultimos4_tarj : 'N/A', cab: r.num_cabina ? { num: r.num_cabina, cat: r.categoria_tipo } : null, checkInIds: [checkInId], piezas: [] };
+  currentCheckInId = checkInId;
+  generarFR011();
+}
+async function imprimirComprobanteCheckout(checkInId) {
+  try {
+    const res = await fetch(`/api/check-in/${checkInId}/account`);
+    const json = await res.json();
+    if (!json.success) return toast('No se pudo obtener comprobante', 'err');
+    const d = json.data;
+    const pagados = d.cargosPagados || [];
+    const total = pagados.reduce((s, c) => s + Number(c.monto || 0), 0);
+    const folio = pagados[0]?.folio_confirmacion || 'SIN-CARGOS';
+    const itemsHtml = pagados.length ? pagados.map(c => `<li>${c.descripcion}: <b>${Number(c.monto).toFixed(2)} MXN</b></li>`).join('') : '<li>Sin cargos adicionales ($0.00 MXN)</li>';
+    const win = window.open('', '_blank', 'width=520,height=620');
+    win.document.write(`<html><head><title>Comprobante Check-Out #${checkInId}</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#111}.card{border:1px solid #cbd5e1;border-radius:10px;padding:20px}ul{padding-left:18px;line-height:1.7}.tot{border-top:2px solid #0f3d3e;padding-top:12px;margin-top:14px;font-size:16px}</style></head><body><div class="card"><h2>Comprobante Oficial de Check-Out</h2><small>Crucero Mouse · Liquidación de Estancia</small><hr><p><b>Check-In ID:</b> #${checkInId}<br><b>Pasajero:</b> ${d.pasajero || 'Huésped'}<br><b>Cabina Liberada:</b> ${d.cabina || 'N/A'}<br><b>Folio Banco:</b> ${folio}<br><b>Estado Cuenta:</b> LIQUIDADO / CERRADA</p><b>Desglose:</b><ul>${itemsHtml}</ul><div class="tot"><b>Total Cobrado: ${total.toLocaleString('es-MX', {minimumFractionDigits:2})} MXN</b></div></div></body></html>`);
+    win.document.close();
+    setTimeout(() => win.print(), 350);
+  } catch (e) { toast('Error al generar comprobante', 'err'); }
+}
+
 async function cargarReservacionesNeon() {
   const tbody = document.getElementById('tabla-reservaciones-body');
   const statRes = document.getElementById('stat-reservas');
@@ -534,7 +571,9 @@ async function cargarReservacionesNeon() {
             <td>${huespedesTxt}${totalTxt}</td>
             <td>${r.fecha_embarque ? String(r.fecha_embarque).slice(0, 10) : '--'}</td>
             <td><span class="tag ${badgeClass}">${estadoCk}</span></td>
-            <td><button class="btn sm" onclick="iniciarDesdeTabla('${codigoIniciar}')">${btnLabel}</button></td>
+            <td>${estadoCk === 'Completado' && r.id_checkin
+              ? `<div class="row" style="gap:6px;"><button class="btn primary sm" type="button" onclick="abrirPaseRapido(${r.id_checkin})">Pase QR</button><button class="btn ghost sm" type="button" onclick="descargarFR011DesdeTabla(${r.id_checkin})">FR011</button></div>`
+              : `<button class="btn ghost sm" type="button" onclick="iniciarDesdeTabla('${codigoIniciar}')">${btnLabel}</button>`}</td>
           </tr>
         `;
       }).join('');
