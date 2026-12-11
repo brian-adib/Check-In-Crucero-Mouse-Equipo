@@ -1254,7 +1254,7 @@ async function cargarHistorialCheckouts() {
             const listaP = pendientes.map(c => c.descripcion).join(', ');
             detalleHtml = `<b style="color:#b91c1c;">Por cobrar: $${totalPend.toLocaleString('es-MX', {minimumFractionDigits:2})} MXN</b><br><small class="mut">${listaP}</small>`;
             estadoHtml = '<span class="tag err">Saldo Pendiente</span>';
-          } else if (totalPagado > 0) {
+          } else if (totalPagado > 0 && (d.estado_cuenta === 'Cerrada' || d.estado_cuenta === 'Pendiente' || r.estado_checkin === 'Finalizado')) {
             const listaC = pagados.map(c => c.descripcion).join(', ');
             const folio = pagados[0]?.folio_confirmacion || 'OK';
             detalleHtml = `<b style="color:#15803d;">Liquidado: $${totalPagado.toLocaleString('es-MX', {minimumFractionDigits:2})} MXN</b><br><small class="mut">${listaC} · Folio: ${folio}</small>`;
