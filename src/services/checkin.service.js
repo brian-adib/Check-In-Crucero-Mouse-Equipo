@@ -997,7 +997,7 @@ export const generateQR = async (checkInId) => {
   const payload = `${baseUrl}/api/check-in/boarding-pass/${idRegistro}`;
   const qrBase64 = await QRCode.toDataURL(payload);
   
-  await pool.query('UPDATE Registro_checkin SET qr_payload = $1, estado = 'Completado', estado_embarque = 'Emitido' WHERE id_registro = $2', [qrBase64, idRegistro]);
+  await pool.query(`UPDATE Registro_checkin SET qr_payload = $1, estado = 'Completado', estado_embarque = 'Emitido' WHERE id_registro = $2`, [qrBase64, idRegistro]);
 
   // CONTRATO EXACTO DE LA MATRIZ (Interfaz 10)
   const datosPasajero = {
