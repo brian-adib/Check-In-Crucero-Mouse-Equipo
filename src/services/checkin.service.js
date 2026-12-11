@@ -1635,7 +1635,15 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
         });
 
         if (bankResult?.success === false || bankResult?.status === 'DECLINED' || bankResult?.edoTr === 'RECHAZADA') {
-          const e = new Error(bankResult?.message || 'Extra charges declined');
+          const rawMsg = String(bankResult?.message || bankResult?.motivo || '');
+          const codeMatch = rawMsg.match(/\b(R0[1-6])\b/i)?.[1]?.toUpperCase();
+          const mapRechazo = {
+            R01: 'R01: Cuenta inactiva o inexistente en Banco.',
+            R03: 'R03: Fondos insuficientes en la tarjeta.',
+            R04: 'R04: El titular no coincide con la cuenta bancaria.',
+            R06: 'R06: Operaci?n rechazada por seguridad bancaria.'
+          };
+          const e = new Error((codeMatch && mapRechazo[codeMatch]) || rawMsg || 'Cargo rechazado por el Banco (reintente con otra tarjeta).');
           e.code = 'ERR_PAYMENT_PENDING';
           e.statusCode = 402;
           throw e;

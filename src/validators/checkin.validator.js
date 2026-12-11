@@ -64,6 +64,7 @@ export const luggageSchema = z.object({
         z.object({
           descripcion: z.string().min(1).max(100),
           tipo: z.string().max(40).optional(),
+          dano: z.string().max(80).optional(),
         })
       )
       .optional(),
