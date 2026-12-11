@@ -1000,14 +1000,27 @@ export const generateQR = async (checkInId) => {
   await pool.query(`UPDATE Registro_checkin SET qr_payload = $1, estado = 'Completado', estado_embarque = 'Emitido' WHERE id_registro = $2`, [qrBase64, idRegistro]);
 
   // CONTRATO EXACTO DE LA MATRIZ (Interfaz 10)
+  const eqRes = await pool.query(
+    'SELECT detalle_piezas FROM Envio_equipaje WHERE id_registro = $1 ORDER BY id_envio DESC LIMIT 1',
+    [idRegistro]
+  );
+  const rawPiezas = eqRes.rows[0]?.detalle_piezas;
+  const piezasList = Array.isArray(rawPiezas) ? rawPiezas : [];
+  const noPiezasReal = Math.max(1, piezasList.length);
+  const tieneDanoReal = piezasList.some((pz) => Boolean(pz.dano || String(pz.estado || '').toLowerCase().includes('dano') || String(pz.estado || '').toLowerCase().includes('daño')));
+
   const datosPasajero = {
-    id_cabina: checkIn.num_cabina || 'PENDIENTE',
-    horaRecepcion: new Date().toISOString(),
-    noReservacion: checkIn.num_reservacion || `RES-${idRegistro}`,
-    nombreCompleto: checkIn.nombre_completo || 'Pasajero',
-    tipoEquipaje: 'General', // Opcional mandar detalle
-    estado: checkIn.estado || 'En proceso',
-    id_cliente: checkIn.id_cliente_externo || 'CLIENTE-DEMO'
+    id_cabina: String(checkIn.num_cabina || 'PENDIENTE'),
+    horaRecepcion: new Date().toISOString().slice(0, 19),
+    noReservacion: String(checkIn.num_reservacion || `RES-${idRegistro}`),
+    nombreCompleto: String(checkIn.nombre_completo || 'Pasajero'),
+    id_cliente: String(checkIn.id_cliente_externo || idRegistro),
+    noPiezas: noPiezasReal,
+    tipoEquipaje:
+      piezasList.length > 0
+        ? `${noPiezasReal} pieza(s): ${piezasList.map((pz) => pz.descripcion || pz.tipo || 'Maleta').join(', ')}`
+        : '1 pieza(s): [Documentada] Sin equipaje documentado',
+    estado: tieneDanoReal ? 'Con daño visible' : 'Recibido'
   };
 
   const targetBoardingUrl = process.env.BOARDING_URL || BOARDING_URL;
