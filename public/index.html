@@ -462,8 +462,8 @@ function renderInicio() {
               <th>Cabina</th>
               <th>Huéspedes / Total</th>
               <th>Embarque</th>
-              <th>Estado Check-in</th>
               <th>Acción</th>
+              <th>Estado Check-in</th>
             </tr>
           </thead>
           <tbody id="tabla-reservaciones-body">
@@ -495,14 +495,14 @@ function renderInicio() {
 
 async function abrirPaseRapido(checkInId) {
   try {
-    const res = await fetch(`/api/check-in/boarding-pass/${checkInId}`);
+    const r = (RESERVACIONES_CACHE || []).find(x => Number(x.id_checkin) === Number(checkInId)) || {};
+    const res = await fetch(`/api/check-in/${checkInId}/qr`);
     const json = await res.json();
-    if (!json.success) return toast(json.error?.message || 'No se pudo cargar el pase', 'err');
-    const bp = json.data;
+    if (!json.success || !json.data?.qrBase64) return toast(json.error?.message || 'No se pudo generar el QR', 'err');
     const win = window.open('', '_blank', 'width=460,height=640');
-    win.document.write(`<html><head><title>Boarding Pass ${bp.reservacion}</title><style>body{font-family:Arial,sans-serif;padding:24px;text-align:center;color:#111}.box{border:2px solid #0f3d3e;border-radius:12px;padding:18px}.grid{text-align:left;margin:14px 0;font-size:14px;line-height:1.7}.qr{border-top:2px dashed #cbd5e1;padding-top:14px;margin-top:12px}</style></head><body><div class="box"><h2>Crucero Mouse</h2><small>Pase de Abordar Oficial (FR011)</small><div class="grid"><b>Reservación:</b> ${bp.reservacion}<br><b>Pasajero:</b> ${bp.pasajero}<br><b>Cabina:</b> ${bp.cabina}<br><b>Viaje:</b> ${bp.viaje} (${bp.puertoSalida})<br><b>Equipaje:</b> ${bp.equipaje}</div><div class="qr"><img src="${bp.qrBase64}" width="180" height="180"><br><small>Check-In #${bp.checkInId} · ${bp.estado}</small></div></div></body></html>`);
+    if (!win) return toast('Permite ventanas emergentes para ver el Pase QR', 'warn');
+    win.document.write(`<html><head><title>Boarding Pass ${r.num_reservacion || checkInId}</title><style>body{font-family:Arial,sans-serif;padding:24px;text-align:center;color:#111}.box{border:2px solid #0f3d3e;border-radius:12px;padding:18px}.grid{text-align:left;margin:14px 0;font-size:14px;line-height:1.7}.qr{border-top:2px dashed #cbd5e1;padding-top:14px;margin-top:12px}</style></head><body><div class="box"><h2>Crucero Mouse</h2><small>Pase de Abordar Oficial</small><div class="grid"><b>Reservación:</b> ${r.num_reservacion || 'N/A'}<br><b>Pasajero:</b> ${r.nombre_completo || 'Huésped'}<br><b>Cabina:</b> ${r.num_cabina || 'Asignada'}<br><b>Viaje:</b> ${r.nombre_viaje || 'Crucero'} (${r.puerto_salida || 'Puerto'})</div><div class="qr"><img src="${json.data.qrBase64}" width="180" height="180"><br><small>Check-In #${checkInId} · Completado</small></div></div></body></html>`);
     win.document.close();
-    setTimeout(() => win.print(), 350);
   } catch (e) { toast('Error al abrir Pase QR', 'err'); }
 }
 function descargarFR011DesdeTabla(checkInId) {
@@ -570,10 +570,10 @@ async function cargarReservacionesNeon() {
             <td>${r.num_cabina || 'PENDIENTE'}${cabinaCat}</td>
             <td>${huespedesTxt}${totalTxt}</td>
             <td>${r.fecha_embarque ? String(r.fecha_embarque).slice(0, 10) : '--'}</td>
-            <td><span class="tag ${badgeClass}">${estadoCk}</span></td>
             <td>${estadoCk === 'Completado' && r.id_checkin
-              ? `<div class="row" style="gap:6px;"><button class="btn primary sm" type="button" onclick="abrirPaseRapido(${r.id_checkin})">Pase QR</button><button class="btn ghost sm" type="button" onclick="descargarFR011DesdeTabla(${r.id_checkin})">FR011</button></div>`
+              ? `<div class="row" style="gap:6px;"><button class="btn primary sm" type="button" onclick="abrirPaseRapido(${r.id_checkin})">Pase QR</button><button class="btn ghost sm" type="button" onclick="descargarFR011DesdeTabla(${r.id_checkin})">Imprimir</button></div>`
               : `<button class="btn ghost sm" type="button" onclick="iniciarDesdeTabla('${codigoIniciar}')">${btnLabel}</button>`}</td>
+            <td><span class="tag ${badgeClass}">${estadoCk}</span></td>
           </tr>
         `;
       }).join('');
