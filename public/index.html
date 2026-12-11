@@ -847,19 +847,25 @@ async function cargarCabinasEnVivoWizard() {
     CABS = lista.map(c => ({ id: c.id_cabina, num: c.num_cabina, estado: c.estado }));
     grid.innerHTML = lista.map(c => {
       const est = String(c.estado || 'Disponible');
-      const isMaint = est === 'Mantenimiento' || c.en_mantenimiento;
+      const isMaint = est === 'Mantenimiento' || est === 'Mantto' || c.en_mantenimiento;
       const isOcc = est === 'Ocupada';
-      const tagCls = isMaint ? 'err' : (isOcc ? '' : 'ok');
       const num = String(c.num_cabina || '').trim();
-      const selected = String($('#cabin-id-input')?.value || W?.cabinInputId || '').trim() === num;
+      const preasignada = W?.cabPreasignada && String(W.cabPreasignada).trim() === num;
+      const disabled = isMaint || (isOcc && !preasignada);
+      const tagCls = isMaint ? 'err' : (isOcc && !preasignada ? 'warn' : 'ok');
+      const labelEst = preasignada ? 'Preasignada' : (isMaint ? 'Mantenimiento' : (isOcc ? 'Ocupada' : 'Disponible'));
+      const inp = document.getElementById('cabin-id-input');
+      if (preasignada && inp && !inp.value) inp.value = num;
+      const selected = String(inp?.value || W?.cabinInputId || (preasignada ? num : '')).trim() === num;
       return `
-        <button type="button" class="opt" aria-pressed="${selected}" ${isMaint ? 'disabled' : ''}
+        <button type="button" class="opt" aria-pressed="${selected}" ${disabled ? 'disabled style="opacity:0.55;cursor:not-allowed;"' : ''}
+          title="${disabled ? 'Cabina no disponible para asignación' : 'Seleccionar cabina ' + num}"
           onclick="document.getElementById('cabin-id-input').value='${num}'; document.querySelectorAll('#live-cabins-grid .opt').forEach(b=>b.setAttribute('aria-pressed','false')); this.setAttribute('aria-pressed','true');">
           <div>
             <b>Cabina ${num}</b><br>
             <small class="mut">${c.categoria_tipo || 'Estándar'} · ${c.capacidad || 2} pax</small>
           </div>
-          <span class="tag ${tagCls}">${est}</span>
+          <span class="tag ${tagCls}">${labelEst}</span>
         </button>
       `;
     }).join('');
