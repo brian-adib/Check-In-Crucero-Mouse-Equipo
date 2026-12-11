@@ -1639,7 +1639,7 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
           const e = new Error(rawMsg ? `Error de Banco: ${rawMsg}` : 'Error de Banco: Saldo insuficiente o transacción rechazada.');
           e.code = 'ERR_PAYMENT_PENDING';
           e.statusCode = 402;
-          throw e;
+          bankOffline = true;
         }
       } catch (bankErr) {
         if (bankErr.code === 'ERR_PAYMENT_PENDING' || bankErr.isBusinessRejection || bankErr.statusCode === 402) {
