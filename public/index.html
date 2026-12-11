@@ -734,7 +734,8 @@ async function renderWizard() {
         <div class="row sp mt">
           <button class="btn ghost" onclick="W.step = 1; renderWizard()">Atrás</button>
           <div class="row">
-            <button class="btn ghost" onclick="asignarCabinaReal()">Verificar y Asignar Cabina</button>
+            <button class="btn" onclick="asignarCabinaReal()">Verificar y Asignar Cabina</button>
+            <button class="btn ghost" id="btn-next-cab" ${W.cab ? '' : 'disabled'} onclick="W.step = 3; renderWizard()">Siguiente: Equipaje</button>
             
           </div>
         </div>
@@ -895,12 +896,7 @@ async function asignarCabinaReal() {
         const folioUp = data.data.upgradeCharge?.folio || 'PENDIENTE';
         W.upgradeInfo = `Cabina ${cabinId} (${cat}) asignada · Upgrade +$${data.data.montoUpgrade} MXN cobrado a Banco (${W.tarjeta} · Folio: ${folioUp}).`;
         logTrace("DATOS_TRANS", `Cargo Upgrade $${data.data.montoUpgrade} MXN enviado a Banco · Folio: ${folioUp}`, "OK");
-      
-      toast(W.upgradeInfo || 'Cabina ' + cabinId + ' verificada y asignada', 'ok');
-      W.step = 3;
-      renderWizard();
-      return;
-    } else {
+      } else {
         W.upgradeInfo = `Cabina ${cabinId}${cat ? ' (' + cat + ')' : ''} confirmada y asignada al registro.`;
       }
 
@@ -918,6 +914,9 @@ async function asignarCabinaReal() {
       }
       logTrace("ST06", `200 OK · Cabina ${cabinId} (${cat}) asignada`, "OK");
       toast(data.data.esUpgrade ? `Cabina ${cabinId} + Upgrade cobrado` : `Cabina ${cabinId} asignada`, "ok");
+      W.step = 3;
+      renderWizard();
+      return;
     } else {
       logTrace("ST06", data.error?.message || "Cabina no disponible", "ERROR");
       toast(data.error?.message || 'No se pudo asignar cabina', "err");
