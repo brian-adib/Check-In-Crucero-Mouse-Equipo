@@ -546,7 +546,7 @@ async function cargarReservacionesNeon() {
       }
             tbody.innerHTML = data.data.map(r => {
         const estadoCk = r.estado_checkin || 'Sin iniciar';
-        const badgeClass = estadoCk === 'Completado' ? 'ok' : (estadoCk === 'En proceso' ? '' : 'err');
+        const badgeClass = (estadoCk === 'Completado' || estadoCk === 'Finalizado') ? 'ok' : (estadoCk === 'En proceso' ? '' : 'err');
         const btnLabel = r.id_checkin ? `Continuar (#${r.id_checkin})` : 'Iniciar Check-in';
         const esFamilia = Number(r.num_huespedes || 1) > 1;
         const rolBadge = esFamilia
@@ -570,7 +570,7 @@ async function cargarReservacionesNeon() {
             <td>${r.num_cabina || 'PENDIENTE'}${cabinaCat}</td>
             <td>${huespedesTxt}${totalTxt}</td>
             <td>${r.fecha_embarque ? String(r.fecha_embarque).slice(0, 10) : '--'}</td>
-            <td>${estadoCk === 'Completado' && r.id_checkin
+            <td>${(estadoCk === 'Completado' || estadoCk === 'Finalizado') && r.id_checkin
               ? `<div class="row" style="gap:6px;"><button class="btn primary sm" type="button" onclick="abrirPaseRapido(${r.id_checkin})">Pase QR</button><button class="btn ghost sm" type="button" onclick="descargarFR011DesdeTabla(${r.id_checkin})">Imprimir</button></div>`
               : `<button class="btn ghost sm" type="button" onclick="iniciarDesdeTabla('${codigoIniciar}')">${btnLabel}</button>`}</td>
             <td><span class="tag ${badgeClass}">${estadoCk}</span></td>
@@ -735,7 +735,7 @@ async function renderWizard() {
           <button class="btn ghost" onclick="W.step = 1; renderWizard()">Atrás</button>
           <div class="row">
             <button class="btn ghost" onclick="asignarCabinaReal()">Verificar y Asignar Cabina</button>
-            <button class="btn" id="btn-next-cab" ${W.cab ? '' : 'disabled'} onclick="W.step = 3; renderWizard()">Siguiente: Equipaje</button>
+            
           </div>
         </div>
       </div>
@@ -895,7 +895,12 @@ async function asignarCabinaReal() {
         const folioUp = data.data.upgradeCharge?.folio || 'PENDIENTE';
         W.upgradeInfo = `Cabina ${cabinId} (${cat}) asignada · Upgrade +$${data.data.montoUpgrade} MXN cobrado a Banco (${W.tarjeta} · Folio: ${folioUp}).`;
         logTrace("DATOS_TRANS", `Cargo Upgrade $${data.data.montoUpgrade} MXN enviado a Banco · Folio: ${folioUp}`, "OK");
-      } else {
+      
+      toast(W.upgradeInfo || 'Cabina ' + cabinId + ' verificada y asignada', 'ok');
+      W.step = 3;
+      renderWizard();
+      return;
+    } else {
         W.upgradeInfo = `Cabina ${cabinId}${cat ? ' (' + cat + ')' : ''} confirmada y asignada al registro.`;
       }
 
