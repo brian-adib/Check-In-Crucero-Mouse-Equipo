@@ -33,7 +33,7 @@ async function fetchExternalService(url, options = {}) {
     const error = new Error(`Servicio externo respondió con error ${response.status}`);
     error.statusCode = response.status;
     error.externalData = data;
-    error.isBusinessRejection = response.status >= 400 && response.status < 500;
+    error.isBusinessRejection = response.status >= 400 && response.status < 500 && response.status !== 401;
     throw error;
   }
 
