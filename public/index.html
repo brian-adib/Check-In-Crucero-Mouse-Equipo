@@ -1334,7 +1334,11 @@ async function consultarDetalleCuentaCheckout() {
         </table>
       `;
     }
-    totalEl.textContent = `$${Number(d.totalPendiente || 0).toFixed(2)} MXN`;
+    totalEl.textContent = `${Number(d.totalPendiente || 0).toFixed(2)} MXN`;
+    const btnLiq = document.querySelector('button[onclick="ejecutarCheckoutReal()"]');
+    if (btnLiq) {
+      btnLiq.textContent = Number(d.totalPendiente || 0) > 0 ? 'Liquidar y Cerrar' : 'Cerrar Check-out (Sin Cargos)';
+    }
     logTrace("CAB-CHK", `200 OK · ${pendientes.length} cargo(s) pendiente(s) por $${Number(d.totalPendiente || 0).toFixed(2)}`, "OK");
   } catch {
     toast("Error al consultar detalle de cuenta", "err");

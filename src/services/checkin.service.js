@@ -533,7 +533,8 @@ export const processPayment = async (data) => {
 
 
     if (result.success === false) {
-      const error = new Error('Payment declined');
+      const rawPayMsg = String(result?.message || result?.mensaje || result?.motivo || result?.error || '').trim();
+      const error = new Error(rawPayMsg ? `Error de Banco: ${rawPayMsg}` : 'Error de Banco: Saldo insuficiente o pago rechazado.');
       error.code = 'ERR_PAYMENT_PENDING';
       error.statusCode = 402;
       throw error;
@@ -1635,15 +1636,8 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
         });
 
         if (bankResult?.success === false || bankResult?.status === 'DECLINED' || bankResult?.edoTr === 'RECHAZADA') {
-          const rawMsg = String(bankResult?.message || bankResult?.motivo || '');
-          const codeMatch = rawMsg.match(/\b(R0[1-6])\b/i)?.[1]?.toUpperCase();
-          const mapRechazo = {
-            R01: 'R01: Cuenta inactiva o inexistente en Banco.',
-            R03: 'R03: Fondos insuficientes en la tarjeta.',
-            R04: 'R04: El titular no coincide con la cuenta bancaria.',
-            R06: 'R06: Operaci?n rechazada por seguridad bancaria.'
-          };
-          const e = new Error((codeMatch && mapRechazo[codeMatch]) || rawMsg || 'Cargo rechazado por el Banco (reintente con otra tarjeta).');
+          const rawMsg = String(bankResult?.message || bankResult?.mensaje || bankResult?.motivo || bankResult?.error || '').trim();
+          const e = new Error(rawMsg ? `Error de Banco: ${rawMsg}` : 'Error de Banco: Saldo insuficiente o transacción rechazada.');
           e.code = 'ERR_PAYMENT_PENDING';
           e.statusCode = 402;
           throw e;
@@ -1906,7 +1900,7 @@ export const resetDemoState = async () => {
     // 1) Reservación individual (1 pasajero, sin cabina asignada aún)
     const p1 = await client.query(
       `INSERT INTO Pasajero (nombre_completo, fecha_nacimiento, telefono, correo, nacionalidad, id_cliente_externo, identificacion, domicilio, parentesco)
-       VALUES ('Carlos Mendoza Silva', '1988-05-14', '6621001122', 'carlos.mendoza@correo.mx', 'Mexicana', 'CLI-101', 'INE441098', 'Hermosillo, Son.', 'Titular')
+       VALUES ('Carlos Mendoza Silva', '1988-05-14', '6621001122', 'carlos.mendoza@correo.mx', 'Mexicana', 'CLI-101', 'INE441098', 'Pacífico Mexicano', 'Titular')
        RETURNING id_pasajero`
     );
     await client.query(
@@ -1916,7 +1910,7 @@ export const resetDemoState = async () => {
        )
        VALUES (
          'RES-201', $1, NULL, CURRENT_DATE + 1, CURRENT_DATE + 6, 'Vigente',
-         'Mar de Cortes', 'Guaymas', 'Estandar', 1, 6500, CURRENT_TIMESTAMP, '4812', 'RES-201', true
+         'Pacífico Mexicano', 'Terminal Marítima', 'Estandar', 1, 6500, CURRENT_TIMESTAMP, '4812', 'RES-201', true
        )`,
       [p1.rows[0].id_pasajero]
     );
@@ -1924,7 +1918,7 @@ export const resetDemoState = async () => {
     // 2) Reservación en pareja (2 pasajeros vinculados al grupo RES-202, sin cabina asignada aún)
     const p2Titular = await client.query(
       `INSERT INTO Pasajero (nombre_completo, fecha_nacimiento, telefono, correo, nacionalidad, id_cliente_externo, identificacion, domicilio, parentesco)
-       VALUES ('Valeria Soto Duarte', '1992-09-21', '6623004455', 'valeria.soto@correo.mx', 'Mexicana', 'CLI-102', 'INE773201', 'Hermosillo, Son.', 'Titular')
+       VALUES ('Valeria Soto Duarte', '1992-09-21', '6623004455', 'valeria.soto@correo.mx', 'Mexicana', 'CLI-102', 'INE773201', 'Pacífico Mexicano', 'Titular')
        RETURNING id_pasajero`
     );
     await client.query(
@@ -1934,14 +1928,14 @@ export const resetDemoState = async () => {
        )
        VALUES (
          'RES-202-1', $1, NULL, CURRENT_DATE + 1, CURRENT_DATE + 6, 'Vigente',
-         'Mar de Cortes', 'Guaymas', 'Estandar', 2, 11800, CURRENT_TIMESTAMP, '9034', 'RES-202', true
+         'Pacífico Mexicano', 'Terminal Marítima', 'Estandar', 2, 11800, CURRENT_TIMESTAMP, '9034', 'RES-202', true
        )`,
       [p2Titular.rows[0].id_pasajero]
     );
 
     const p2Acomp = await client.query(
       `INSERT INTO Pasajero (nombre_completo, fecha_nacimiento, telefono, correo, nacionalidad, id_cliente_externo, identificacion, domicilio, parentesco)
-       VALUES ('Diego Navarro Ruiz', '1991-03-10', '6623004456', 'diego.navarro@correo.mx', 'Mexicana', 'CLI-102-A2', 'INE773202', 'Hermosillo, Son.', 'Acompañante')
+       VALUES ('Diego Navarro Ruiz', '1991-03-10', '6623004456', 'diego.navarro@correo.mx', 'Mexicana', 'CLI-102-A2', 'INE773202', 'Pacífico Mexicano', 'Acompañante')
        RETURNING id_pasajero`
     );
     await client.query(
@@ -1951,7 +1945,7 @@ export const resetDemoState = async () => {
        )
        VALUES (
          'RES-202-2', $1, NULL, CURRENT_DATE + 1, CURRENT_DATE + 6, 'Vigente',
-         'Mar de Cortes', 'Guaymas', 'Estandar', 2, 0, CURRENT_TIMESTAMP, '9034', 'RES-202', false
+         'Pacífico Mexicano', 'Terminal Marítima', 'Estandar', 2, 0, CURRENT_TIMESTAMP, '9034', 'RES-202', false
        )`,
       [p2Acomp.rows[0].id_pasajero]
     );
