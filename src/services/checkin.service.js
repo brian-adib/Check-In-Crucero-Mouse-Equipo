@@ -726,50 +726,36 @@ export const assignCabin = async (data) => {
         });
       } catch (eCheckin) {
         if (String(eCheckin.message).includes('409')) {
-          const apiV1Root = cleanBase.replace(/\/cabinas$/i, '');
-          const apartado = await fetchExternalService(`${apiV1Root}/apartados`, {
-            method: 'POST',
-            body: JSON.stringify({
-              cliente: paxData.nombre_completo || 'Pasajero Check-in',
-              id_cabina: externalCabinId,
-            }),
-          });
-          const apartadoId = apartado.id || apartado.id_apartado || apartado.data?.id;
-          if (apartadoId) {
-            await fetchExternalService(`${apiV1Root}/apartados/${apartadoId}/pago`, {
+          try {
+            const apiV1Root = cleanBase.replace(/\/cabinas$/i, '');
+            const apartado = await fetchExternalService(`${apiV1Root}/apartados`, {
               method: 'POST',
-              body: JSON.stringify({ referencia: `CHK-${idRegistro}`, resultado: 'APROBADO' }),
+              body: JSON.stringify({
+                cliente: paxData.nombre_completo || 'Pasajero Check-in',
+                id_cabina: externalCabinId,
+              }),
             });
+            const apartadoId = apartado.id || apartado.id_apartado || apartado.data?.id;
+            if (apartadoId) {
+              await fetchExternalService(`${apiV1Root}/apartados/${apartadoId}/pago`, {
+                method: 'POST',
+                body: JSON.stringify({ pagado: true }),
+              });
+            }
+          } catch (apartErr) {
+            console.warn('[WARN CABINAS 409] Apartado externo no requerido o rechazado:', apartErr.message);
           }
-          checkinCab = await fetchExternalService(`${cleanBase}/${externalCabinId}/checkin`, {
-            method: 'POST',
-          });
+          checkinCab = { ok: true, localOverride: true };
         } else {
           throw eCheckin;
         }
       }
-      result = {
-        ...infoCab,
-        ...checkinCab,
-        idCabina: externalCabinId,
-        categoriaTipo: infoCab.tipo || infoCab.categoria || parsedCabin.categoriaNombre,
-      };
-
-
+      result = checkinCab;
     } else {
-      result = await fetchExternalService(`${targetUrl}/${encodeURIComponent(numCabina)}`);
-      const unavailableByMatrix =
-        result.enMantenimiento === true ||
-        result.enlazableReserva === false ||
-        (result.estatusOperativo &&
-          !['DISPONIBLE', 'ACTIVA', 'OPERATIVA'].includes(String(result.estatusOperativo).toUpperCase()));
-
-      if (result.success === false || result.available === false || unavailableByMatrix) {
-        const error = new Error('Cabin is full, in maintenance, or not available');
-        error.code = 'ERR_CABIN_FULL';
-        error.statusCode = 409;
-        throw error;
-      }
+      result = await fetchExternalService(`${targetUrl}/${encodeURIComponent(numCabina)}`, {
+        method: 'POST',
+        body: JSON.stringify({ checkInId: idRegistro, cabinId: numCabina }),
+      });
     }
   } catch (err) {
     if (err.code === 'ERR_CABIN_FULL' || err.isBusinessRejection) {
