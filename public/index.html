@@ -398,13 +398,13 @@ function cambiarRol(rol) {
     $("#page-subtitle").textContent = "";
     $("#sidebar-nav").innerHTML = `
       <div class="nav-item active" onclick="irVista('inicio')">Check-In</div>
-      <div class="nav-item" onclick="irVista('checkout')">Check-out</div>${extrasSidebar()}
+      <div class="nav-item" onclick="irVista('checkout')">Check-out</div>${extrasSidebar()}${extrasSidebar()}
     `;
     irVista('inicio');
   } else {
     $("#page-subtitle").textContent = "Autorización de excepciones y supervisión operativa.";
     $("#sidebar-nav").innerHTML = `
-      <div class="nav-item active" onclick="irVista('gerente')">Bandeja de Excepciones</div>${extrasSidebar()}
+      <div class="nav-item active" onclick="irVista('gerente')">Bandeja de Excepciones</div>${extrasSidebar()}${extrasSidebar()}
     `;
     irVista('gerente');
   }
@@ -421,7 +421,7 @@ function irVista(v) {
     document.querySelectorAll('.nav-item')[1]?.classList.add('active');
     $("#page-title").textContent = "Módulo Check-out";
     renderCheckout();
-  } else if (v === 'fr011') { document.querySelector('[data-v="fr011"]')?.classList.add('active'); $("#page-title").textContent = "Historial de Formatos (FR011)"; renderFR011Vista(); } else if (v === 'gerente') {
+  } else if (v === 'fr011') { document.querySelector('[data-v="fr011"]')?.classList.add('active'); $("#page-title").textContent = "Historial de Formatos (FR011)"; renderFR011Vista(); } else if (v === 'fr011') { document.querySelector('[data-v="fr011"]')?.classList.add('active'); $("#page-title").textContent = "Historial de Formatos (FR011)"; renderFR011Vista(); } else if (v === 'gerente') {
     document.querySelectorAll('.nav-item')[0]?.classList.add('active');
     $("#page-title").textContent = "Panel del Gerente";
     renderGerente();
