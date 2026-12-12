@@ -361,7 +361,7 @@ let vistaActual = 'inicio';
 let W = null;
 let S = { excepciones: [] };
 let currentCheckInId = null;
-let CABS = [];
+let CABS = []; actualizarMiniCabinas(CABS);
 let RESERVACIONES_CACHE = [];
 
 /* Utils */
@@ -390,6 +390,23 @@ function toggleTema() {
 }
 
 /* ================= NAVEGACIÓN ================= */
+function actualizarMiniCabinas(lista){
+  var g = document.getElementById("mini-cabs");
+  if (!g) return;
+  var arr = (Array.isArray(lista) && lista.length ? lista : (Array.isArray(CABS) && CABS.length ? CABS : ["101","102","103","104","105","106","107","108"].map(function(n){ return {num_cabina:n, estado:"Disponible"}; }))).slice(0,8);
+  g.innerHTML = arr.map(function(c){
+    var e = String(c.estado || "").toLowerCase();
+    var cls = e.indexOf("ocup") !== -1 ? "oc" : (e.indexOf("mant") !== -1 ? "mt" : "");
+    return "<span class=\"" + cls + "\" title=\"Cabina " + c.num_cabina + ": " + (c.estado || "Disponible") + "\">" + c.num_cabina + "</span>";
+  }).join("");
+}
+async function refrescarCabinasEnVivo(){
+  try {
+    var r = await fetch("/api/check-in/cabins");
+    var j = await r.json();
+    if (j && Array.isArray(j.data)) { CABS = j.data; actualizarMiniCabinas(CABS); actualizarMiniCabinas(CABS); }
+  } catch (e) {}
+}
 function extrasSidebar(){
   var list = (Array.isArray(CABS) && CABS.length ? CABS : ["101","102","103","104","105","106","107","108"].map(function(n){ return {num_cabina:n, estado:"Disponible"}; })).slice(0,8);
   var cHtml = list.map(function(c){
@@ -518,7 +535,7 @@ function renderInicio() {
     .then(r => r.json())
     .then(data => {
       if (data.success && Array.isArray(data.data)) {
-        CABS = data.data.map(c => ({ id: c.id_cabina, num: c.num_cabina, estado: c.estado }));
+        CABS = data.data.map(c => ({ id: c.id_cabina, num: c.num_cabina, estado: c.estado })); actualizarMiniCabinas(CABS);
         const el = document.getElementById('stat-cabinas');
         if (el) el.textContent = CABS.filter(c => c.estado === 'Disponible').length;
       }
@@ -884,7 +901,7 @@ async function cargarCabinasEnVivoWizard() {
       grid.innerHTML = `<p class="mut">Sin cabinas disponibles en catálogo.</p>`;
       return;
     }
-    CABS = lista.map(c => ({ id: c.id_cabina, num: c.num_cabina, estado: c.estado }));
+    CABS = lista.map(c => ({ id: c.id_cabina, num: c.num_cabina, estado: c.estado })); actualizarMiniCabinas(CABS);
     grid.innerHTML = lista.map(c => {
       const est = String(c.estado || 'Disponible');
       const isMaint = est === 'Mantenimiento' || est === 'Mantto' || c.en_mantenimiento;
