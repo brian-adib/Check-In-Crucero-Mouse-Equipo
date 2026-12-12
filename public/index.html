@@ -65,6 +65,11 @@ body.dark .sidebar { background: #0c1a19; border-right: 1px solid var(--line); }
 .nav-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 8px; color: #eaf3f1; text-decoration: none; font-weight: 500; cursor: pointer; transition: 0.2s; opacity: 0.8; }
 .nav-item:hover, .nav-item.active { background: rgba(255,255,255,0.1); opacity: 1; }
 .nav-item.active { background: var(--brass); color: #0c1f1d; }
+details.side-acc{margin-top:8px;border-top:1px solid rgba(255,255,255,.12);padding-top:6px}
+details.side-acc summary{list-style:none;cursor:pointer;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:rgba(234,243,241,.75);display:flex;justify-content:space-between;align-items:center}
+details.side-acc summary::-webkit-details-marker{display:none}
+details.side-acc[open] summary{color:#d4b064}
+details.side-acc .acc-body{padding:4px 0 4px 8px;display:flex;flex-direction:column;gap:2px}
 .nav-div{margin:10px 4px 4px;padding-top:8px;border-top:1px solid rgba(255,255,255,.12);font-size:10px;text-transform:uppercase;letter-spacing:1.4px;color:rgba(234,243,241,.45);font-weight:700}
 .nav-item.sec{padding:9px 14px;font-size:13px;opacity:.68;font-weight:400}
 .nav-item.sec:hover{opacity:.95;background:rgba(255,255,255,.07)}
@@ -409,34 +414,45 @@ async function refrescarCabinasEnVivo(){
 }
 function extrasSidebar(){
   var list = (Array.isArray(CABS) && CABS.length ? CABS : ["101","102","103","104","105","106","107","108"].map(function(n){ return {num_cabina:n, estado:"Disponible"}; })).slice().sort(function(a,b){return Number(a.num_cabina||a.num||a.numero||0)-Number(b.num_cabina||b.num||b.numero||0)}).slice(0,8);
-  var cHtml = list.map(function(c){
-    var e = String(c.estado || "").toLowerCase();
-    var cls = e.indexOf("ocup") !== -1 ? "oc" : (e.indexOf("mant") !== -1 ? "mnt" : "");
-    return "<span class=\"" + cls + "\">" + (c.num_cabina || c.num || c.numero || c.id_cabina) + "</span>";
-  }).join("");
-  return "<div class=\"nav-div\">Herramientas y Formatos</div>" +
-    "<div class=\"nav-item sec\" data-v=\"fr011\" onclick=\"irVista('fr011')\">Historial Formatos (FR011)</div>" +
+  var cHtml = list.map(function(c){ var e = String(c.estado || "").toLowerCase(); var cls = e.indexOf("ocup") !== -1 ? "oc" : (e.indexOf("mant") !== -1 ? "mnt" : ""); return "<span class=\"" + cls + "\">" + (c.num_cabina || c.num || c.numero || c.id_cabina) + "</span>"; }).join("");
+  return "<details class=\"side-acc\" open><summary><span>Formatos y PDFs</span><span>&#9662;</span></summary><div class=\"acc-body\">" +
+    "<div class=\"nav-item sec\" data-v=\"doc-fr011\" onclick=\"abrirDocPlantilla('fr011')\">FR011 &middot; Embarque y Equipaje</div>" +
+    "<div class=\"nav-item sec\" data-v=\"doc-qr\" onclick=\"abrirDocPlantilla('qr')\">Pase de Abordar QR</div>" +
+    "<div class=\"nav-item sec\" data-v=\"doc-cargos\" onclick=\"abrirDocPlantilla('cargos')\">Estado Cuenta / Cargos y Da&#241;os</div>" +
+    "<div class=\"nav-item sec\" data-v=\"doc-checkout\" onclick=\"abrirDocPlantilla('checkout')\">Comprobante Final Check-Out</div>" +
+  "</div></details>" +
+  "<details class=\"side-acc\"><summary><span>Enlaces Directos</span><span>&#9662;</span></summary><div class=\"acc-body\">" +
     "<a class=\"nav-item sec\" href=\"/docs\" target=\"_blank\">API Docs (Swagger) &#8599;</a>" +
-    "<a class=\"nav-item sec\" href=\"https://dashboard.render.com/web/srv-dc6b34ui0phs738cp10g/deploys\" target=\"_blank\" rel=\"noopener\">Render &middot; Deploys / Logs &#8599;</a>" +
-    "<a class=\"nav-item sec\" href=\"https://dashboard.render.com/web/srv-dc6b34ui0phs738cp10g/env\" target=\"_blank\" rel=\"noopener\">Render &middot; Environment &#8599;</a>" +
-    "<a class=\"nav-item sec\" href=\"https://console.neon.tech/app/projects/summer-field-62159333/branches/br-sparkling-credit-bfzot407/sql-editor?database=neondb\" target=\"_blank\" rel=\"noopener\">Neon DB &middot; SQL Editor &#8599;</a>" +
-    "<div class=\"side-box\"><b>Cabinas (101-108)</b><div id=\"mini-cabs\" class=\"cab-mini\">" + cHtml + "</div></div>" +
-    "<div class=\"side-box\"><b>Traves&#237;a Activa</b>Pac&#237;fico Mexicano &middot; Cta: CTA-0005</div>";
+    "<a class=\"nav-item sec\" href=\"https://render.com\" target=\"_blank\" rel=\"noopener\">Render &middot; Deploys / Logs &#8599;</a>" +
+    "<a class=\"nav-item sec\" href=\"https://render.com\" target=\"_blank\" rel=\"noopener\">Render &middot; Environment &#8599;</a>" +
+    "<a class=\"nav-item sec\" href=\"https://neon.tech\" target=\"_blank\" rel=\"noopener\">Neon DB &middot; SQL Editor &#8599;</a>" +
+  "</div></details>" +
+  "<div class=\"side-box\"><b>Cabinas (101-108)</b><div id=\"mini-cabs\" class=\"cab-mini\">" + cHtml + "</div></div>" +
+  "<div class=\"side-box\"><b>Traves&#237;a Activa</b>Pac&#237;fico Mexicano &middot; Cta: CTA-0005</div>";
 }
-function imprimirPlantillaFR011(){
-  var w = window.open("", "_blank");
-  if (!w) return;
-  w.document.write("<html><head><title>Plantilla FR011</title><style>body{font-family:Arial;padding:32px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:9px;text-align:left;font-size:13px}th{background:#f3ead6;width:32%}</style></head><body><h2 style=\"text-align:center;color:#0f3f3a\">Crucero Mouse &mdash; Formato FR011 (Plantilla)</h2><table><tr><th>(1) Registro</th><td>CHK-_______</td></tr><tr><th>(2) Reservaci&#243;n</th><td>RES-_______</td></tr><tr><th>(3) Emisi&#243;n</th><td>__/__/2026 __:__</td></tr><tr><th>(4) Pasajero Titular</th><td>__________________________</td></tr><tr><th>(5) Identificaci&#243;n</th><td>__________________</td></tr><tr><th>(6) Itinerario</th><td>Pac&#237;fico Mexicano &middot; Paquete: ________</td></tr><tr><th>(7) Cabina</th><td>______</td></tr><tr><th>(8) Tarjeta Banco</th><td>**** ____</td></tr><tr><th>(9) Equipaje</th><td>Piezas: ___ &middot; Da&#241;os: ______________</td></tr><tr><th>(10) Recepcionista</th><td>Terminal Mar&#237;tima</td></tr></table><p style=\"margin-top:48px;text-align:center\">___________________________<br>(11) Firma del pasajero</p></body></html>");
+function imprimirDocHTML(tit, body){
+  var w = window.open("", "_blank"); if (!w) return;
+  w.document.write("<html><head><title>" + tit + "</title><style>body{font-family:Arial;padding:30px;color:#222}h2{text-align:center;color:#0f3f3a;margin:0}p.sub{text-align:center;border-bottom:2px solid #b08a42;padding-bottom:10px;margin-bottom:18px}table{width:100%;border-collapse:collapse;margin-bottom:16px}th,td{border:1px solid #ccc;padding:8px;text-align:left;font-size:13px}th{background:#f3ead6;width:34%}</style></head><body><h2>Crucero Mouse</h2><p class=\"sub\"><b>" + tit + "</b></p>" + body + "</body></html>");
   w.document.close(); w.focus(); w.print();
 }
-function renderFR011Vista(){
-  var em = (RESERVACIONES_CACHE || []).filter(function(r){ return r.id_checkin && ["Completado","Finalizado","En Curso","En Proceso"].indexOf(r.estado_checkin) !== -1; });
-  if (!em.length) {
-    $("#view").innerHTML = "<div class=\"card\"><div class=\"row\" style=\"justify-content:space-between\"><div><h3>Formato Oficial FR011 (Sin historial a&#250;n)</h3><p class=\"mut\">No hay registros emitidos todav&#237;a. Puedes consultar o imprimir la plantilla oficial:</p></div><button class=\"btn\" onclick=\"imprimirPlantillaFR011()\">Imprimir Plantilla FR011</button></div><div style=\"margin-top:14px;padding:18px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#222\"><h4 style=\"text-align:center;color:#0f3f3a;margin-bottom:10px\">Crucero Mouse &mdash; Registro Oficial de Embarque y Equipaje (FR011)</h4><table style=\"width:100%;border-collapse:collapse;font-size:13px\"><tr><td style=\"border:1px solid #ddd;padding:8px;background:#f3ead6;width:35%\"><b>(1) No. Registro</b></td><td style=\"border:1px solid #ddd;padding:8px\">CHK-[Folio]</td></tr><tr><td style=\"border:1px solid #ddd;padding:8px;background:#f3ead6\"><b>(2) Reservaci&#243;n</b></td><td style=\"border:1px solid #ddd;padding:8px\">RES-[C&#243;digo]</td></tr><tr><td style=\"border:1px solid #ddd;padding:8px;background:#f3ead6\"><b>(4) Pasajero / ID</b></td><td style=\"border:1px solid #ddd;padding:8px\">Nombre Completo &middot; ID Cliente</td></tr><tr><td style=\"border:1px solid #ddd;padding:8px;background:#f3ead6\"><b>(6) Itinerario</b></td><td style=\"border:1px solid #ddd;padding:8px\">Pac&#237;fico Mexicano &middot; Puerto &middot; Paquete</td></tr><tr><td style=\"border:1px solid #ddd;padding:8px;background:#f3ead6\"><b>(7) Cabina</b></td><td style=\"border:1px solid #ddd;padding:8px\">101&ndash;108 &middot; Categor&#237;a</td></tr><tr><td style=\"border:1px solid #ddd;padding:8px;background:#f3ead6\"><b>(9) Equipaje</b></td><td style=\"border:1px solid #ddd;padding:8px\">Desglose de piezas y estado f&#237;sico</td></tr></table></div></div>";
-    return;
-  }
-  var rows = em.map(function(r){ return "<tr><td><b>CHK-" + r.id_checkin + "</b></td><td>" + r.num_reservacion + "</td><td>" + r.nombre_completo + "</td><td>" + (r.num_cabina || "Pendiente") + "</td><td><span class=\"badge ok\">" + r.estado_checkin + "</span></td><td><button class=\"btn ghost sm\" onclick=\"descargarFR011DesdeTabla(" + r.id_checkin + ")\">Reimprimir</button></td></tr>"; }).join("");
-  $("#view").innerHTML = "<div class=\"card\"><div class=\"row\" style=\"justify-content:space-between\"><h3>Historial de Formatos FR011 (" + em.length + ")</h3><button class=\"btn ghost sm\" onclick=\"imprimirPlantillaFR011()\">Plantilla en Blanco</button></div><table><thead><tr><th>Folio</th><th>Reserva</th><th>Pasajero</th><th>Cabina</th><th>Estado</th><th>Acci&#243;n</th></tr></thead><tbody>" + rows + "</tbody></table></div>";
+function abrirDocPlantilla(tipo){
+  document.querySelectorAll(".nav-item").forEach(function(n){ n.classList.remove("active"); });
+  var el = document.querySelector("[data-v=\"doc-" + tipo + "\"]"); if (el) el.classList.add("active");
+  var em = (RESERVACIONES_CACHE || []).filter(function(r){ return r.id_checkin; });
+  var docs = {
+    fr011: { tit: "Formato FR011 - Embarque y Equipaje", html: "<table><tr><th>(1) Registro</th><td>CHK-_______</td></tr><tr><th>(2) Reservaci&#243;n</th><td>RES-_______</td></tr><tr><th>(3) Emisi&#243;n</th><td>__/__/2026 &middot; __:__</td></tr><tr><th>(4) Pasajero Titular</th><td>__________________________</td></tr><tr><th>(5) Documento / ID</th><td>____________________</td></tr><tr><th>(6) Itinerario</th><td>Pac&#237;fico Mexicano &middot; Paquete: ________</td></tr><tr><th>(7) Cabina</th><td>______</td></tr><tr><th>(8) Tarjeta Banco</th><td>**** ____</td></tr><tr><th>(9) Equipaje</th><td>Piezas: ___ &middot; Da&#241;os: ______________</td></tr><tr><th>(10) Recepcionista</th><td>Admin (Terminal Mar&#237;tima)</td></tr></table><p style=\"margin-top:44px;text-align:center\">___________________________<br>(11) Firma del pasajero</p>" },
+    qr: { tit: "Pase Oficial de Abordar (QR)", html: "<div style=\"text-align:center;padding:16px;border:2px dashed #b08a42;border-radius:10px;margin-bottom:16px\"><div style=\"width:120px;height:120px;margin:0 auto 8px;border:2px solid #0f3f3a;line-height:120px;font-weight:bold;color:#0f3f3a\">[ C&#211;DIGO QR ]</div><b>FOLIO:</b> CHK-_______ &middot; <b>CABINA:</b> ___</div><table><tr><th>Pasajero</th><td>__________________________</td></tr><tr><th>Ruta</th><td>Pac&#237;fico Mexicano &middot; Puerta A</td></tr></table>" },
+    cargos: { tit: "Estado de Cuenta - Cargos y Da&#241;os", html: "<table><tr><th>Cuenta</th><td>CTA-_______</td><th>Check-In</th><td>CHK-_______</td></tr><tr><th>Pasajero</th><td>__________________________</td><th>Cabina</th><td>______</td></tr></table><table><tr><th>Concepto</th><th>Equipo</th><th>Monto</th></tr><tr><td>Upgrade de Cabina</td><td>Recepci&#243;n (Eq. 11)</td><td>$0.00 MXN</td></tr><tr><td>Consumos a Bordo</td><td>Servicios</td><td>$0.00 MXN</td></tr><tr><td>Reporte de Da&#241;os Cabina</td><td>Cabinas (Eq. 10)</td><td>$0.00 MXN</td></tr><tr><th colspan=\"2\">TOTAL LIQUIDABLE</th><th>$0.00 MXN</th></tr></table>" },
+    checkout: { tit: "Comprobante Final Check-Out", html: "<table><tr><th>Folio Liquidaci&#243;n</th><td>PAY-_______ / SIN-CARGOS</td></tr><tr><th>Check-In / Cabina</th><td>CHK-_______ &middot; Cabina ___ (Liberada)</td></tr><tr><th>Pasajero</th><td>__________________________</td></tr><tr><th>Pago</th><td>Tarjeta **** ____ &rarr; CTA-0005</td></tr><tr><th>Estado Cabina (Eq. 10)</th><td>Inspeccionada y Disponible</td></tr><tr><th>Total Cobrado</th><td><b>$0.00 MXN</b></td></tr></table>" }
+  };
+  var d = docs[tipo]; $("#page-title").textContent = d.tit;
+  var rows = em.map(function(r){
+    var b = tipo === "fr011" ? "<button class=\"btn ghost sm\" onclick=\"descargarFR011DesdeTabla(" + r.id_checkin + ")\">PDF FR011</button>" : (tipo === "qr" ? "<button class=\"btn ghost sm\" onclick=\"abrirPaseRapido(" + r.id_checkin + ")\">Ver QR</button>" : "<button class=\"btn ghost sm\" onclick=\"imprimirComprobanteCheckout(" + r.id_checkin + ")\">Comprobante</button>");
+    return "<tr><td><b>CHK-" + r.id_checkin + "</b></td><td>" + r.num_reservacion + "</td><td>" + r.nombre_completo + "</td><td>" + (r.num_cabina || "-") + "</td><td>" + b + "</td></tr>";
+  }).join("");
+  var hist = em.length ? "<div class=\"card\"><h3>Registros Emitidos (" + em.length + ")</h3><table><tr><th>Folio</th><th>Reserva</th><th>Pasajero</th><th>Cabina</th><th>Documento</th></tr>" + rows + "</table></div>" : "";
+  $("#view").innerHTML = hist + "<div class=\"card\"><div class=\"row\" style=\"justify-content:space-between\"><div><h3>Plantilla: " + d.tit + "</h3><p class=\"mut\">Vista previa lista para imprimir o guardar como PDF:</p></div><button class=\"btn\" id=\"btn-imp-doc\">Imprimir / PDF</button></div><div style=\"margin-top:14px;padding:18px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#222\"><h4 style=\"text-align:center;color:#0f3f3a;margin:0 0 12px\">Crucero Mouse &mdash; " + d.tit + "</h4>" + d.html + "</div></div>";
+  document.getElementById("btn-imp-doc").onclick = function(){ imprimirDocHTML(d.tit, d.html); };
 }
 function cambiarRol(rol) {
   rolActual = rol;
