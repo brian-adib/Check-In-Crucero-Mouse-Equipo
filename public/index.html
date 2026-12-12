@@ -396,7 +396,7 @@ function actualizarMiniCabinas(lista){
   var arr = (Array.isArray(lista) && lista.length ? lista : (Array.isArray(CABS) && CABS.length ? CABS : ["101","102","103","104","105","106","107","108"].map(function(n){ return {num_cabina:n, estado:"Disponible"}; }))).slice().sort(function(a,b){return Number(a.num_cabina||a.num||a.numero||0)-Number(b.num_cabina||b.num||b.numero||0)}).slice(0,8);
   g.innerHTML = arr.map(function(c){
     var e = String(c.estado || "").toLowerCase();
-    var cls = e.indexOf("ocup") !== -1 ? "oc" : (e.indexOf("mant") !== -1 ? "mt" : "");
+    var cls = e.indexOf("ocup") !== -1 ? "oc" : (e.indexOf("mant") !== -1 ? "mnt" : "");
     return "<span class=\"" + cls + "\" title=\"Cabina " + (c.num_cabina || c.num || c.numero || c.id_cabina) + ": " + (c.estado || "Disponible") + "\">" + (c.num_cabina || c.num || c.numero || c.id_cabina) + "</span>";
   }).join("");
 }
@@ -411,7 +411,7 @@ function extrasSidebar(){
   var list = (Array.isArray(CABS) && CABS.length ? CABS : ["101","102","103","104","105","106","107","108"].map(function(n){ return {num_cabina:n, estado:"Disponible"}; })).slice().sort(function(a,b){return Number(a.num_cabina||a.num||a.numero||0)-Number(b.num_cabina||b.num||b.numero||0)}).slice(0,8);
   var cHtml = list.map(function(c){
     var e = String(c.estado || "").toLowerCase();
-    var cls = e.indexOf("ocup") !== -1 ? "oc" : (e.indexOf("mant") !== -1 ? "mt" : "");
+    var cls = e.indexOf("ocup") !== -1 ? "oc" : (e.indexOf("mant") !== -1 ? "mnt" : "");
     return "<span class=\"" + cls + "\">" + (c.num_cabina || c.num || c.numero || c.id_cabina) + "</span>";
   }).join("");
   return "<div class=\"nav-div\">Herramientas y Formatos</div>" +
@@ -717,28 +717,28 @@ async function renderWizard() {
 
       <aside class="summary-panel">
         <h3>Resumen del Proceso</h3>
-        <div class="mt">
+        <div class="mnt">
           <label>Reservación / Grupo</label>
           <div><b>${W.id}</b> (${W.checkInIds.length} pax)</div>
         </div>
-        <div class="mt">
+        <div class="mnt">
           <label>Pasajero Titular</label>
           <div>${W.nombre} <small class="mut">(${W.idCliente})</small></div>
         </div>
-        <div class="mt">
+        <div class="mnt">
           <label>Itinerario y Paquete</label>
           <div>${W.viaje} · <span class="tag">${W.paquete}</span></div>
           <small class="mut">Salida: ${W.puerto} (${W.salida})</small>
         </div>
-        <div class="mt">
+        <div class="mnt">
           <label>Tarjeta Registrada (Banco)</label>
           <div style="font-family:monospace;"><b>${W.tarjeta}</b></div>
         </div>
-        <div class="mt">
+        <div class="mnt">
           <label>Cabina Asignada</label>
           <div id="summary-cabin" style="font-weight:700; color:${cabinColor};">${cabinText}</div>
         </div>
-        <div class="mt">
+        <div class="mnt">
           <button class="btn ghost sm" style="width:100%;" onclick="generarFR011()">Exportar Formato FR011</button>
         </div>
       </aside>
@@ -809,7 +809,7 @@ async function renderWizard() {
           </div>
           <button class="btn sm" type="button" onclick="agregarPiezaEquipaje()">+ Agregar Pieza</button>
         </div>
-        <div id="eq-detalle" class="mt"></div>
+        <div id="eq-detalle" class="mnt"></div>
         <div class="row sp mt">
           <button class="btn ghost" onclick="W.step = 2; renderWizard()">Atrás</button>
           <button class="btn" onclick="enviarEquipaje()">Registrar Equipaje (${W.piezas.length} pz) y Generar Pase</button>
@@ -1224,14 +1224,14 @@ function renderCheckout() {
             <button class="btn ghost sm" type="button" onclick="exportarDetalleCuentaPDF()">Exportar Detalle a PDF</button>
           </div>
         </div>
-        <div id="co-acc-items" class="mt"></div>
+        <div id="co-acc-items" class="mnt"></div>
         <div class="row sp mt" style="border-top:1px solid var(--line); padding-top:12px;">
           <span style="font-size:15px; font-weight:700;">Saldo Pendiente a Cobrar:</span>
           <b id="co-acc-total" style="font-size:20px; color:var(--sea);">$0.00 MXN</b>
         </div>
       </div>
 
-      <div id="checkout-result" class="mt"></div>
+      <div id="checkout-result" class="mnt"></div>
 
       <div id="checkout-receipt-card" class="ticket-container mt" style="display:none; max-width:620px; border-style:solid; border-color:var(--ok);">
         <div class="ticket-header">
