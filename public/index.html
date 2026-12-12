@@ -390,6 +390,34 @@ function toggleTema() {
 }
 
 /* ================= NAVEGACIÓN ================= */
+function extrasSidebar(){
+  var list = (Array.isArray(CABS) && CABS.length ? CABS : ["101","102","103","104","105","106","107","108"].map(function(n){ return {num_cabina:n, estado:"Disponible"}; })).slice(0,8);
+  var cHtml = list.map(function(c){
+    var e = String(c.estado || "").toLowerCase();
+    var cls = e.indexOf("ocup") !== -1 ? "oc" : (e.indexOf("mant") !== -1 ? "mt" : "");
+    return "<span class=\"" + cls + "\">" + c.num_cabina + "</span>";
+  }).join("");
+  return "<div class=\"nav-div\">Herramientas y Formatos</div>" +
+    "<div class=\"nav-item sec\" data-v=\"fr011\" onclick=\"irVista('fr011')\">Historial Formatos (FR011)</div>" +
+    "<a class=\"nav-item sec\" href=\"/api-docs\" target=\"_blank\">API Docs (Swagger) &#8599;</a>" +
+    "<div class=\"side-box\"><b>Cabinas (101-108)</b><div id=\"mini-cabs\" class=\"cab-mini\">" + cHtml + "</div></div>" +
+    "<div class=\"side-box\"><b>Traves&#237;a Activa</b>Pac&#237;fico Mexicano &middot; Cta: CTA-0005</div>";
+}
+function imprimirPlantillaFR011(){
+  var w = window.open("", "_blank");
+  if (!w) return;
+  w.document.write("<html><head><title>Plantilla FR011</title><style>body{font-family:Arial;padding:32px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:9px;text-align:left;font-size:13px}th{background:#f3ead6;width:32%}</style></head><body><h2 style=\"text-align:center;color:#0f3f3a\">Crucero Mouse &mdash; Formato FR011 (Plantilla)</h2><table><tr><th>(1) Registro</th><td>CHK-_______</td></tr><tr><th>(2) Reservaci&#243;n</th><td>RES-_______</td></tr><tr><th>(3) Emisi&#243;n</th><td>__/__/2026 __:__</td></tr><tr><th>(4) Pasajero Titular</th><td>__________________________</td></tr><tr><th>(5) Identificaci&#243;n</th><td>__________________</td></tr><tr><th>(6) Itinerario</th><td>Pac&#237;fico Mexicano &middot; Paquete: ________</td></tr><tr><th>(7) Cabina</th><td>______</td></tr><tr><th>(8) Tarjeta Banco</th><td>**** ____</td></tr><tr><th>(9) Equipaje</th><td>Piezas: ___ &middot; Da&#241;os: ______________</td></tr><tr><th>(10) Recepcionista</th><td>Terminal Mar&#237;tima</td></tr></table><p style=\"margin-top:48px;text-align:center\">___________________________<br>(11) Firma del pasajero</p></body></html>");
+  w.document.close(); w.focus(); w.print();
+}
+function renderFR011Vista(){
+  var em = (RESERVACIONES_CACHE || []).filter(function(r){ return r.id_checkin && ["Completado","Finalizado","En Curso","En Proceso"].indexOf(r.estado_checkin) !== -1; });
+  if (!em.length) {
+    $("#view").innerHTML = "<div class=\"card\"><div class=\"row\" style=\"justify-content:space-between\"><div><h3>Formato Oficial FR011 (Sin historial a&#250;n)</h3><p class=\"mut\">No hay registros emitidos todav&#237;a. Puedes consultar o imprimir la plantilla oficial:</p></div><button class=\"btn\" onclick=\"imprimirPlantillaFR011()\">Imprimir Plantilla FR011</button></div><div style=\"margin-top:14px;padding:18px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#222\"><h4 style=\"text-align:center;color:#0f3f3a;margin-bottom:10px\">Crucero Mouse &mdash; Registro Oficial de Embarque y Equipaje (FR011)</h4><table style=\"width:100%;border-collapse:collapse;font-size:13px\"><tr><td style=\"border:1px solid #ddd;padding:8px;background:#f3ead6;width:35%\"><b>(1) No. Registro</b></td><td style=\"border:1px solid #ddd;padding:8px\">CHK-[Folio]</td></tr><tr><td style=\"border:1px solid #ddd;padding:8px;background:#f3ead6\"><b>(2) Reservaci&#243;n</b></td><td style=\"border:1px solid #ddd;padding:8px\">RES-[C&#243;digo]</td></tr><tr><td style=\"border:1px solid #ddd;padding:8px;background:#f3ead6\"><b>(4) Pasajero / ID</b></td><td style=\"border:1px solid #ddd;padding:8px\">Nombre Completo &middot; ID Cliente</td></tr><tr><td style=\"border:1px solid #ddd;padding:8px;background:#f3ead6\"><b>(6) Itinerario</b></td><td style=\"border:1px solid #ddd;padding:8px\">Pac&#237;fico Mexicano &middot; Puerto &middot; Paquete</td></tr><tr><td style=\"border:1px solid #ddd;padding:8px;background:#f3ead6\"><b>(7) Cabina</b></td><td style=\"border:1px solid #ddd;padding:8px\">101&ndash;108 &middot; Categor&#237;a</td></tr><tr><td style=\"border:1px solid #ddd;padding:8px;background:#f3ead6\"><b>(9) Equipaje</b></td><td style=\"border:1px solid #ddd;padding:8px\">Desglose de piezas y estado f&#237;sico</td></tr></table></div></div>";
+    return;
+  }
+  var rows = em.map(function(r){ return "<tr><td><b>CHK-" + r.id_checkin + "</b></td><td>" + r.num_reservacion + "</td><td>" + r.nombre_completo + "</td><td>" + (r.num_cabina || "Pendiente") + "</td><td><span class=\"badge ok\">" + r.estado_checkin + "</span></td><td><button class=\"btn ghost sm\" onclick=\"descargarFR011DesdeTabla(" + r.id_checkin + ")\">Reimprimir</button></td></tr>"; }).join("");
+  $("#view").innerHTML = "<div class=\"card\"><div class=\"row\" style=\"justify-content:space-between\"><h3>Historial de Formatos FR011 (" + em.length + ")</h3><button class=\"btn ghost sm\" onclick=\"imprimirPlantillaFR011()\">Plantilla en Blanco</button></div><table><thead><tr><th>Folio</th><th>Reserva</th><th>Pasajero</th><th>Cabina</th><th>Estado</th><th>Acci&#243;n</th></tr></thead><tbody>" + rows + "</tbody></table></div>";
+}
 function cambiarRol(rol) {
   rolActual = rol;
   $("#btn-rol-recepcion").classList.toggle('active', rol === 'recepcion');
