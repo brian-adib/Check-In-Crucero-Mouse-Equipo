@@ -75,7 +75,7 @@ body.dark .sidebar { background: #0c1a19; border-right: 1px solid var(--line); }
 .cab-mini span{display:block;height:24px;line-height:24px;padding:0;margin:0;border-radius:4px;background:rgba(34,197,94,.2);color:#86efac}
 .cab-mini span.oc{background:rgba(239,68,68,.2);color:#fca5a5}
 .cab-mini span.mnt{background:rgba(245,158,11,.2);color:#fcd34d}
-.sidebar-foot{border-top:none!important;padding-top:8px!important}
+.sidebar-foot{display:none!important}.side-box:last-child{margin-bottom:14px}
 .sidebar-foot { padding: 16px; border-top: 1px solid rgba(255,255,255,0.1); display: grid; gap: 8px; }
 
 /* ================= MAIN & HEADER ================= */
@@ -1806,7 +1806,7 @@ setInterval(() => {
   const badge = document.createElement('div');
   badge.id = 'net-resilience-badge';
   badge.style.cssText = 'position:fixed;bottom:14px;left:14px;z-index:9999;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;background:#0f2922;color:#6ee7b7;border:1px solid #10b981;box-shadow:0 4px 12px rgba(0,0,0,.25);display:flex;align-items:center;gap:6px;';
-  badge.innerHTML = '<span id="net-dot" style="width:8px;height:8px;border-radius:50%;background:#10b981;display:inline-block;"></span><span id="net-text">Red Microservicios: En Línea</span>';
+  badge.innerHTML = '';
   document.body.appendChild(badge);
 
   // B. Botón rápido de Reinicio Demo (visible en vista Gerente o con Alt+R)
