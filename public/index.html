@@ -393,11 +393,11 @@ function toggleTema() {
 function actualizarMiniCabinas(lista){
   var g = document.getElementById("mini-cabs");
   if (!g) return;
-  var arr = (Array.isArray(lista) && lista.length ? lista : (Array.isArray(CABS) && CABS.length ? CABS : ["101","102","103","104","105","106","107","108"].map(function(n){ return {num_cabina:n, estado:"Disponible"}; }))).slice(0,8);
+  var arr = (Array.isArray(lista) && lista.length ? lista : (Array.isArray(CABS) && CABS.length ? CABS : ["101","102","103","104","105","106","107","108"].map(function(n){ return {num_cabina:n, estado:"Disponible"}; }))).slice().sort(function(a,b){return Number(a.num_cabina||a.num||a.numero||0)-Number(b.num_cabina||b.num||b.numero||0)}).slice(0,8);
   g.innerHTML = arr.map(function(c){
     var e = String(c.estado || "").toLowerCase();
     var cls = e.indexOf("ocup") !== -1 ? "oc" : (e.indexOf("mant") !== -1 ? "mt" : "");
-    return "<span class=\"" + cls + "\" title=\"Cabina " + c.num_cabina + ": " + (c.estado || "Disponible") + "\">" + c.num_cabina + "</span>";
+    return "<span class=\"" + cls + "\" title=\"Cabina " + (c.num_cabina || c.num || c.numero || c.id_cabina) + ": " + (c.estado || "Disponible") + "\">" + (c.num_cabina || c.num || c.numero || c.id_cabina) + "</span>";
   }).join("");
 }
 async function refrescarCabinasEnVivo(){
@@ -408,11 +408,11 @@ async function refrescarCabinasEnVivo(){
   } catch (e) {}
 }
 function extrasSidebar(){
-  var list = (Array.isArray(CABS) && CABS.length ? CABS : ["101","102","103","104","105","106","107","108"].map(function(n){ return {num_cabina:n, estado:"Disponible"}; })).slice(0,8);
+  var list = (Array.isArray(CABS) && CABS.length ? CABS : ["101","102","103","104","105","106","107","108"].map(function(n){ return {num_cabina:n, estado:"Disponible"}; })).slice().sort(function(a,b){return Number(a.num_cabina||a.num||a.numero||0)-Number(b.num_cabina||b.num||b.numero||0)}).slice(0,8);
   var cHtml = list.map(function(c){
     var e = String(c.estado || "").toLowerCase();
     var cls = e.indexOf("ocup") !== -1 ? "oc" : (e.indexOf("mant") !== -1 ? "mt" : "");
-    return "<span class=\"" + cls + "\">" + c.num_cabina + "</span>";
+    return "<span class=\"" + cls + "\">" + (c.num_cabina || c.num || c.numero || c.id_cabina) + "</span>";
   }).join("");
   return "<div class=\"nav-div\">Herramientas y Formatos</div>" +
     "<div class=\"nav-item sec\" data-v=\"fr011\" onclick=\"irVista('fr011')\">Historial Formatos (FR011)</div>" +
@@ -535,7 +535,7 @@ function renderInicio() {
     .then(r => r.json())
     .then(data => {
       if (data.success && Array.isArray(data.data)) {
-        CABS = data.data.map(c => ({ id: c.id_cabina, num: c.num_cabina, estado: c.estado })); actualizarMiniCabinas(CABS);
+        CABS = data.data.map(c => ({ id: c.id_cabina, num: (c.num_cabina || c.num || c.numero || c.id_cabina), estado: c.estado })); actualizarMiniCabinas(CABS);
         const el = document.getElementById('stat-cabinas');
         if (el) el.textContent = CABS.filter(c => c.estado === 'Disponible').length;
       }
@@ -901,12 +901,12 @@ async function cargarCabinasEnVivoWizard() {
       grid.innerHTML = `<p class="mut">Sin cabinas disponibles en catálogo.</p>`;
       return;
     }
-    CABS = lista.map(c => ({ id: c.id_cabina, num: c.num_cabina, estado: c.estado })); actualizarMiniCabinas(CABS);
+    CABS = lista.map(c => ({ id: c.id_cabina, num: (c.num_cabina || c.num || c.numero || c.id_cabina), estado: c.estado })); actualizarMiniCabinas(CABS);
     grid.innerHTML = lista.map(c => {
       const est = String(c.estado || 'Disponible');
       const isMaint = est === 'Mantenimiento' || est === 'Mantto' || c.en_mantenimiento;
       const isOcc = est === 'Ocupada';
-      const num = String(c.num_cabina || '').trim();
+      const num = String((c.num_cabina || c.num || c.numero || c.id_cabina) || '').trim();
       const preasignada = W?.cabPreasignada && String(W.cabPreasignada).trim() === num;
       const disabled = isMaint || (isOcc && !preasignada);
       const tagCls = isMaint ? 'err' : (isOcc && !preasignada ? 'warn' : 'ok');
