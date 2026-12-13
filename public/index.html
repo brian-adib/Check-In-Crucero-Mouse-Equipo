@@ -667,9 +667,9 @@ async function cargarReservacionesNeon() {
             <td>${r.num_cabina || 'PENDIENTE'}${cabinaCat}</td>
             <td>${huespedesTxt}${totalTxt}</td>
             <td>${r.fecha_embarque ? String(r.fecha_embarque).slice(0, 10) : '--'}</td>
-            <td>${(estadoCk === 'Completado' || estadoCk === 'Finalizado') && r.id_checkin
-              ? `<div class="row" style="gap:6px;"><button class="btn primary sm" type="button" onclick="abrirPaseRapido(${r.id_checkin})">Pase QR</button><button class="btn ghost sm" type="button" onclick="descargarFR011DesdeTabla(${r.id_checkin})">Imprimir</button></div>`
-              : `<button class="btn ghost sm" type="button" onclick="iniciarDesdeTabla('${codigoIniciar}')">${btnLabel}</button>`}</td>
+            <td><div class="row" style="gap:6px; flex-wrap:wrap;">${(estadoCk === 'Completado' || estadoCk === 'Finalizado') && r.id_checkin
+              ? `<button class="btn primary sm" type="button" onclick="abrirPaseRapido(${r.id_checkin})">Pase QR</button><button class="btn ghost sm" type="button" onclick="descargarFR011DesdeTabla(${r.id_checkin})">Imprimir</button>`
+              : `<button class="btn ghost sm" type="button" onclick="iniciarDesdeTabla('${codigoIniciar}')">${btnLabel}</button>`}<button class="btn ghost sm" type="button" style="color:#dc2626; border-color:#fecaca;" onclick="eliminarReservacionDesdeTabla('${r.num_reservacion}')">Eliminar</button></div></td>
             <td><span class="tag ${badgeClass}">${estadoCk}</span></td>
           </tr>
         `;
