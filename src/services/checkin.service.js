@@ -907,8 +907,17 @@ export const getCabins = async () => {
     { id: 8, num: '108', cat: 'Suite', cap: 4, defaultOcup: 'LIBRE', defaultCond: 'LISTA' },
   ];
 
+  const localRes = await pool.query(
+    `SELECT id_cabina, num_cabina, categoria_tipo, capacidad, estado, estatus_operativo, en_mantenimiento
+     FROM Cabina`
+  );
+  const localMap = new Map();
+  for (const row of localRes.rows) {
+    localMap.set(normalizeCabinNumber(row.num_cabina), row);
+  }
+
   let liveMap = new Map();
-  let source = 'CATALOGO_SINCRONIZADO';
+  let source = 'NEON_SINCRONIZADO';
 
   if (targetUrl && !targetUrl.includes('localhost')) {
     try {
@@ -936,6 +945,33 @@ export const getCabins = async () => {
 
   return baseCatalog.map((b) => {
     const ext = liveMap.get(b.num);
+    const loc = localMap.get(b.num);
+    const locEstado = String(loc?.estado || '').trim();
+    const locOcupada = locEstado.toLowerCase() === 'ocupada';
+    const locLimpieza = locEstado.toLowerCase() === 'limpieza';
+    const locMantto = locEstado.toLowerCase().includes('mant');
+
+    if (loc && (locOcupada || locLimpieza || locMantto)) {
+      const ocupacion = locOcupada ? 'OCUPADA' : 'LIBRE';
+      const condicion = locLimpieza ? 'LIMPIEZA' : locMantto ? 'MANTENIMIENTO' : 'LISTA';
+      return {
+        id_cabina: loc.id_cabina || b.id,
+        id_cabina_externo: String(ext?.id || ext?.id_cabina || b.id),
+        num_cabina: b.num,
+        categoria_tipo: loc.categoria_tipo || ext?.tipo || b.cat,
+        capacidad: Number(loc.capacidad || ext?.capacidad || b.cap),
+        ocupacion,
+        condicion,
+        puede_checkin: false,
+        estatus_operativo: `${ocupacion} \u00b7 ${condicion}`,
+        en_mantenimiento: locLimpieza || locMantto,
+        enlazable_reserva: false,
+        estado: locLimpieza ? 'Limpieza' : locMantto ? 'Mantenimiento' : 'Ocupada',
+        precio_noche: Number(ext?.precio || ext?.tarifa || 0),
+        source: 'NEON_LOCAL_STATE',
+      };
+    }
+
     if (ext) {
       const ocupacion = String(ext.ocupacion || ext.reserva || 'LIBRE').toUpperCase();
       const condicion = String(ext.condicion || ext.estado || 'LISTA').toUpperCase();
