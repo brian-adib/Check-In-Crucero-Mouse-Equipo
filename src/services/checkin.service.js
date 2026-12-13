@@ -734,12 +734,23 @@ export const assignCabin = async (data) => {
         if (String(eCheckin.message).includes('409')) {
           try {
             const apiV1Root = cleanBase.replace(/\/cabinas$/i, '');
+            const bloqSet = new Set(Array.isArray(infoCab?.fechasNoDisponibles) ? infoCab.fechasNoDisponibles : []);
+            const cursor = new Date();
+            while (bloqSet.has(cursor.toISOString().slice(0, 10))) {
+              cursor.setUTCDate(cursor.getUTCDate() + 1);
+            }
+            const fechaInicioLibre = cursor.toISOString().slice(0, 10);
+            cursor.setUTCDate(cursor.getUTCDate() + 4);
+            const fechaFinLibre = cursor.toISOString().slice(0, 10);
+
             const apartado = await fetchExternalService(`${apiV1Root}/apartados`, {
               method: 'POST',
               body: JSON.stringify({
                 cliente: paxData.nombre_completo || 'Pasajero Check-in',
                 id_cabina: externalCabinId,
                 no_reservacion: paxData.num_reservacion || `RES-${idRegistro}`,
+                fecha_inicio: fechaInicioLibre,
+                fecha_fin: fechaFinLibre,
               }),
             });
             const apartadoId = apartado.id || apartado.id_apartado || apartado.data?.id;
@@ -747,7 +758,7 @@ export const assignCabin = async (data) => {
               await fetchExternalService(`${apiV1Root}/apartados/${apartadoId}/pago`, {
                 method: 'POST',
                 body: JSON.stringify({
-                  pagado: true,
+                  resultado: 'APROBADO',
                   referencia_pago: `CHK-${idRegistro}`,
                 }),
               });
