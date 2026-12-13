@@ -498,7 +498,7 @@ export const sendToReservations = async (checkInId) => {
 // 4. PROCESAR PAGO (Interfaces 1 y 2 DATOS_TRANS / EDO_TRANS)
 // 4. PROCESAR PAGO (Interfaces 1 y 2 DATOS_TRANS / EDO_TRANS)
 export const processPayment = async (data) => {
-  const { checkInId, amount, documentNumber, ctaDest = 'CUENTA-CRUCERO', cvv = '123', nomCompleto } = data;
+  const { checkInId, amount, documentNumber, ctaDest = 'CTA-0005', cvv = '123', nomCompleto } = data;
   const idRegistro = Number(checkInId);
   const targetUrl = process.env.BANK_URL || BANK_URL;
 
@@ -983,7 +983,23 @@ export const generateQR = async (checkInId) => {
   const payload = `${baseUrl}/api/check-in/boarding-pass/${idRegistro}`;
   const qrBase64 = await QRCode.toDataURL(payload);
   
-  await pool.query(`UPDATE Registro_checkin SET qr_payload = $1, estado = 'Completado', estado_embarque = 'Emitido' WHERE id_registro = $2`, [qrBase64, idRegistro]);
+  await pool.query(
+    `UPDATE Registro_checkin
+     SET qr_payload = CASE WHEN id_registro = $2 THEN $1 ELSE qr_payload END,
+         estado = 'Completado',
+         estado_embarque = 'Emitido'
+     WHERE id_registro = $2
+        OR id_reservacion IN (
+          SELECT r2.id_reservacion FROM Reservacion r2
+          WHERE r2.codigo_grupo IS NOT NULL
+            AND r2.codigo_grupo = (
+              SELECT r1.codigo_grupo FROM Registro_checkin rc1
+              JOIN Reservacion r1 ON rc1.id_reservacion = r1.id_reservacion
+              WHERE rc1.id_registro = $2
+            )
+        )`,
+    [qrBase64, idRegistro]
+  );
 
   // CONTRATO EXACTO DE LA MATRIZ (Interfaz 10)
   const eqRes = await pool.query(
@@ -1462,7 +1478,7 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
     documentNumber || (ultimos4Guardados ? `453200000000${ultimos4Guardados}` : '4532015112830366')
   ).trim();
   const ultimos4 = docLimpio.slice(-4).padStart(4, '0');
-  const cuentaDestino = String(ctaDest || idClienteExt || 'CUENTA-CRUCERO').trim();
+  const cuentaDestino = String(ctaDest || 'CTA-0005').trim();
   const targetCabinCheckoutUrl = (process.env.CABIN_CHECKOUT_URL || CABIN_CHECKOUT_URL).trim();
   const targetBankUrl = (process.env.BANK_URL || BANK_URL).trim();
 
