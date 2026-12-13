@@ -598,14 +598,7 @@ async function abrirPaseRapido(checkInId) {
     win.document.close();
   } catch (e) { toast('Error al abrir Pase QR', 'err'); }
 }
-function descargarFR011DesdeTabla(checkInId) {
-  const r = (RESERVACIONES_CACHE || []).find(x => Number(x.id_checkin) === Number(checkInId));
-  if (!r) return toast("Reserva no encontrada", "warn");
-  const pz = Array.isArray(r.detalle_piezas) ? r.detalle_piezas : [];
-  W = { id: r.num_reservacion, nombre: r.nombre_completo, idCliente: r.id_cliente_externo || r.id_pasajero, documento: r.identificacion || "N/A", viaje: r.nombre_viaje || "Crucero", puerto: r.puerto_salida || "Puerto", salida: String(r.fecha_embarque || "").slice(0,10), paquete: r.paquete || "Estándar", tarjeta: r.ultimos4_tarj ? "**** " + r.ultimos4_tarj : "N/A", cab: r.num_cabina ? { num: r.num_cabina, cat: r.categoria_tipo } : null, checkInIds: [checkInId], piezas: pz };
-  currentCheckInId = checkInId;
-  generarFR011();
-}
+function descargarFR011DesdeTabla(checkInId) { const r = (RESERVACIONES_CACHE || []).find(x => Number(x.id_checkin) === Number(checkInId)); if (!r) return toast("Reserva no encontrada", "warn"); const pz = Array.isArray(r.detalle_piezas) ? r.detalle_piezas : []; W = { id: r.num_reservacion, nombre: r.nombre_completo, idCliente: r.id_cliente_externo || r.id_pasajero, documento: r.identificacion || "N/A", viaje: r.nombre_viaje || "Crucero", puerto: r.puerto_salida || "Puerto", salida: String(r.fecha_embarque || "").slice(0,10), paquete: r.paquete || "Estándar", tarjeta: r.ultimos4_tarj ? "**** " + r.ultimos4_tarj : "N/A", cab: r.num_cabina ? { num: r.num_cabina, cat: r.categoria_tipo } : null, checkInIds: [checkInId], piezas: pz }; currentCheckInId = checkInId; generarFR011(); }
 async function imprimirComprobanteCheckout(checkInId) {
   try {
     const res = await fetch("/api/check-in/" + checkInId + "/account");
@@ -1452,12 +1445,12 @@ async function consultarDetalleCuentaCheckout() {
         </table>
       `;
     }
-    totalEl.textContent = `${Number(d.totalPendiente || 0).toFixed(2)} MXN`;
+    totalEl.textContent = `${((d.cargos || []).filter(c => !c.id_cobro || String(c.folio_confirmacion || "").indexOf("PEND-") === 0).reduce((s, c) => s + Number(c.monto || 0), 0)).toFixed(2)} MXN`;
     const btnLiq = document.querySelector('button[onclick="ejecutarCheckoutReal()"]');
     if (btnLiq) {
       btnLiq.textContent = Number(d.totalPendiente || 0) > 0 ? 'Liquidar y Cerrar' : 'Cerrar Check-out (Sin Cargos)';
     }
-    logTrace("CAB-CHK", `200 OK · ${pendientes.length} cargo(s) pendiente(s) por $${Number(d.totalPendiente || 0).toFixed(2)}`, "OK");
+    logTrace("CAB-CHK", `200 OK · ${pendientes.length} cargo(s) pendiente(s) por $${((d.cargos || []).filter(c => !c.id_cobro || String(c.folio_confirmacion || "").indexOf("PEND-") === 0).reduce((s, c) => s + Number(c.monto || 0), 0)).toFixed(2)}`, "OK");
   } catch {
     toast("Error al consultar detalle de cuenta", "err");
   }
@@ -1471,7 +1464,7 @@ function exportarDetalleCuentaPDF() {
     ? todos.map(c => `
         <tr>
           <td>${c.descripcion}</td>
-          <td>${c.id_cobro ? `Cobrado (${c.folio_confirmacion || 'OK'})` : 'Por cobrar'}</td>
+          <td>${(c.id_cobro && String(c.folio_confirmacion || "").indexOf("PEND-") !== 0) ? `Cobrado (${c.folio_confirmacion || "OK"})` : `Pendiente de cobro (${c.folio_confirmacion || "Por liquidar"})`}</td>
           <td style="text-align:right;">$${Number(c.monto).toFixed(2)} MXN</td>
         </tr>`).join('')
     : `<tr><td colspan="3">Sin consumos ni daños registrados en esta cabina</td></tr>`;
