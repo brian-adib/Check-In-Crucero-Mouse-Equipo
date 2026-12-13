@@ -367,7 +367,7 @@ export const initiateCheckIn = async (data) => {
     `SELECT r.id_reservacion, r.num_reservacion, r.id_cabina, p.nombre_completo, p.fecha_nacimiento
      FROM Reservacion r
      JOIN Pasajero p ON r.id_pasajero = p.id_pasajero
-     WHERE r.num_reservacion = $1 OR r.num_reservacion LIKE $2`,
+     WHERE r.num_reservacion = $1 OR r.num_reservacion LIKE $2 OR r.codigo_grupo = $1`,
     [code, `${code}-%`]
   );
 
@@ -1982,9 +1982,9 @@ export const resetDemoState = async () => {
 };
 
 export const deleteReservationByCode = async (code) => {
-  const numReservacion = String(code || '').trim();
+  const numReservacion = String(code || '').trim().toUpperCase();
   if (!numReservacion) {
-    const err = new Error('C?digo de reservaci?n requerido');
+    const err = new Error('Codigo de reservacion requerido');
     err.status = 400;
     err.code = 'ERR_VALIDATION';
     throw err;
@@ -1994,19 +1994,38 @@ export const deleteReservationByCode = async (code) => {
   try {
     await client.query('BEGIN');
 
-    const rsvRes = await client.query(
-      'SELECT id_reservacion, num_reservacion, id_cabina, id_pasajero FROM reservacion WHERE num_reservacion = $1',
+    const baseRes = await client.query(
+      'SELECT id_reservacion, codigo_grupo FROM reservacion WHERE UPPER(num_reservacion) = $1 OR UPPER(codigo_grupo) = $1 LIMIT 1',
       [numReservacion]
     );
 
-    if (rsvRes.rows.length === 0) {
-      const err = new Error(`Reservaci?n ${numReservacion} no encontrada`);
+    if (baseRes.rows.length === 0) {
+      const err = new Error(`Reservacion ${numReservacion} no encontrada`);
       err.status = 404;
       err.code = 'ERR_NOT_FOUND';
       throw err;
     }
 
-    const { id_reservacion, id_cabina, id_pasajero } = rsvRes.rows[0];
+    const codigoGrupo = baseRes.rows[0].codigo_grupo ? String(baseRes.rows[0].codigo_grupo).trim() : null;
+
+    const targetRowsRes = codigoGrupo
+      ? await client.query(
+          'SELECT id_reservacion, id_cabina, id_pasajero FROM reservacion WHERE codigo_grupo = $1',
+          [codigoGrupo]
+        )
+      : await client.query(
+          'SELECT id_reservacion, id_cabina, id_pasajero FROM reservacion WHERE UPPER(num_reservacion) = $1',
+          [numReservacion]
+        );
+
+    const rsvIds = targetRowsRes.rows.map((r) => r.id_reservacion);
+    const paxIds = [...new Set(targetRowsRes.rows.map((r) => r.id_pasajero).filter(Boolean))];
+
+    const cabsCheckinRes = await client.query(
+      'SELECT DISTINCT COALESCE(rc.id_cabina, r.id_cabina) AS id_cabina FROM reservacion r LEFT JOIN registro_checkin rc ON rc.id_reservacion = r.id_reservacion WHERE r.id_reservacion = ANY($1::int[])',
+      [rsvIds]
+    );
+    const cabIds = [...new Set(cabsCheckinRes.rows.map((r) => r.id_cabina).filter(Boolean))];
 
     // 1. Rama financiera (deposito -> cobro -> cargo -> comprobante -> cuenta)
     await client.query(`
@@ -2014,95 +2033,101 @@ export const deleteReservationByCode = async (code) => {
         SELECT id_cobro FROM cobro WHERE id_cargo IN (
           SELECT id_cargo FROM cargo WHERE id_cuenta IN (
             SELECT id_cuenta FROM cuenta WHERE id_registro IN (
-              SELECT id_registro FROM registro_checkin WHERE id_reservacion = $1
+              SELECT id_registro FROM registro_checkin WHERE id_reservacion = ANY($1::int[])
             )
           )
         )
       )
-    `, [id_reservacion]);
+    `, [rsvIds]);
 
     await client.query(`
       DELETE FROM cobro WHERE id_cargo IN (
         SELECT id_cargo FROM cargo WHERE id_cuenta IN (
           SELECT id_cuenta FROM cuenta WHERE id_registro IN (
-            SELECT id_registro FROM registro_checkin WHERE id_reservacion = $1
+            SELECT id_registro FROM registro_checkin WHERE id_reservacion = ANY($1::int[])
           )
         )
       )
-    `, [id_reservacion]);
+    `, [rsvIds]);
 
     await client.query(`
       DELETE FROM cargo WHERE id_cuenta IN (
         SELECT id_cuenta FROM cuenta WHERE id_registro IN (
-          SELECT id_registro FROM registro_checkin WHERE id_reservacion = $1
+          SELECT id_registro FROM registro_checkin WHERE id_reservacion = ANY($1::int[])
         )
       )
-    `, [id_reservacion]);
+    `, [rsvIds]);
 
     await client.query(`
       DELETE FROM comprobante WHERE id_cuenta IN (
         SELECT id_cuenta FROM cuenta WHERE id_registro IN (
-          SELECT id_registro FROM registro_checkin WHERE id_reservacion = $1
+          SELECT id_registro FROM registro_checkin WHERE id_reservacion = ANY($1::int[])
         )
       )
-    `, [id_reservacion]);
+    `, [rsvIds]);
 
     await client.query(`
       DELETE FROM cuenta WHERE id_registro IN (
-        SELECT id_registro FROM registro_checkin WHERE id_reservacion = $1
+        SELECT id_registro FROM registro_checkin WHERE id_reservacion = ANY($1::int[])
       )
-    `, [id_reservacion]);
+    `, [rsvIds]);
 
-    // 2. Rama de excepciones y correcciones (decision_excepcion -> solicitud_correcion)
+    // 2. Rama de excepciones y correcciones
     await client.query(`
       DELETE FROM decision_excepcion WHERE id_solicitud_corre IN (
         SELECT id_solicitud_corre FROM solicitud_correcion WHERE id_registro IN (
-          SELECT id_registro FROM registro_checkin WHERE id_reservacion = $1
+          SELECT id_registro FROM registro_checkin WHERE id_reservacion = ANY($1::int[])
         )
       )
-    `, [id_reservacion]);
+    `, [rsvIds]);
 
     await client.query(`
       DELETE FROM solicitud_correcion WHERE id_registro IN (
-        SELECT id_registro FROM registro_checkin WHERE id_reservacion = $1
+        SELECT id_registro FROM registro_checkin WHERE id_reservacion = ANY($1::int[])
       )
-    `, [id_reservacion]);
+    `, [rsvIds]);
 
-    // 3. Rama operativa de cabina y equipaje (reporte_estado -> envio_equipaje -> solicitud_cabina)
-    await client.query('DELETE FROM reporte_estado WHERE id_registro IN (SELECT id_registro FROM registro_checkin WHERE id_reservacion = $1)', [id_reservacion]);
-    await client.query('DELETE FROM envio_equipaje WHERE id_registro IN (SELECT id_registro FROM registro_checkin WHERE id_reservacion = $1)', [id_reservacion]);
-    await client.query('DELETE FROM solicitud_cabina WHERE id_registro IN (SELECT id_registro FROM registro_checkin WHERE id_reservacion = $1)', [id_reservacion]);
+    // 3. Rama operativa y check-out (reporte_estado, envio_equipaje, solicitud_cabina)
+    await client.query('DELETE FROM reporte_estado WHERE id_registro IN (SELECT id_registro FROM registro_checkin WHERE id_reservacion = ANY($1::int[]))', [rsvIds]);
+    await client.query('DELETE FROM envio_equipaje WHERE id_registro IN (SELECT id_registro FROM registro_checkin WHERE id_reservacion = ANY($1::int[]))', [rsvIds]);
+    await client.query('DELETE FROM solicitud_cabina WHERE id_registro IN (SELECT id_registro FROM registro_checkin WHERE id_reservacion = ANY($1::int[]))', [rsvIds]);
 
     // 4. Registro de Check-in
-    await client.query('DELETE FROM registro_checkin WHERE id_reservacion = $1', [id_reservacion]);
+    await client.query('DELETE FROM registro_checkin WHERE id_reservacion = ANY($1::int[])', [rsvIds]);
 
-    // 5. Reservaci?n
-    await client.query('DELETE FROM reservacion WHERE id_reservacion = $1', [id_reservacion]);
+    // 5. Reservaciones del grupo / individual
+    await client.query('DELETE FROM reservacion WHERE id_reservacion = ANY($1::int[])', [rsvIds]);
 
-    // 6. Liberar cabina si ya no tiene otra reservaci?n/check-in activo
-    if (id_cabina) {
+    // 6. Liberar cabinas asociadas si ya no tienen otro check-in activo
+    if (cabIds.length > 0) {
       await client.query(`
         UPDATE cabina
-        SET estado = 'Disponible', estatus_operativo = 'Disponible'
-        WHERE id_cabina = $1
+        SET estado = 'Disponible', estatus_operativo = 'Disponible', en_mantenimiento = false
+        WHERE id_cabina = ANY($1::int[])
+          AND num_cabina <> '104'
           AND NOT EXISTS (
             SELECT 1 FROM registro_checkin rc
-            WHERE rc.id_cabina = $1 AND rc.estado IN ('En proceso', 'Completado', 'Finalizado')
+            WHERE rc.id_cabina = cabina.id_cabina AND rc.estado IN ('En proceso', 'Completado', 'Finalizado')
           )
-      `, [id_cabina]);
+      `, [cabIds]);
     }
 
-    // 7. Eliminar pasajero hu?rfano si no tiene m?s reservaciones
-    if (id_pasajero) {
+    // 7. Eliminar pasajeros huerfanos
+    if (paxIds.length > 0) {
       await client.query(`
         DELETE FROM pasajero
-        WHERE id_pasajero = $1
-          AND NOT EXISTS (SELECT 1 FROM reservacion WHERE id_pasajero = $1)
-      `, [id_pasajero]);
+        WHERE id_pasajero = ANY($1::int[])
+          AND NOT EXISTS (SELECT 1 FROM reservacion WHERE reservacion.id_pasajero = pasajero.id_pasajero)
+      `, [paxIds]);
     }
 
     await client.query('COMMIT');
-    return { deleted: true, num_reservacion: numReservacion };
+    return {
+      deleted: true,
+      num_reservacion: numReservacion,
+      codigo_grupo: codigoGrupo,
+      eliminadas: rsvIds.length,
+    };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;

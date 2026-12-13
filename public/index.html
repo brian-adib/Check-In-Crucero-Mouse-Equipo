@@ -722,9 +722,16 @@ async function eliminarReservacionDesdeTabla(numReservacion) {
     if (!res.ok || !data.success) {
       return toast(data.error?.message || 'No se pudo eliminar la reservación', 'err');
     }
-    toast('Reservación ' + numReservacion + ' eliminada y cabina liberada', 'ok');
+    const cant = data.data?.eliminadas || 1;
+    toast(cant > 1 ? 'Grupo eliminado (' + cant + ' reservaciones y su check-out)' : 'Reservacion ' + numReservacion + ' y su check-out eliminados', 'ok');
+    const cardCo = document.getElementById('checkout-account-card');
+    const inpCo = document.getElementById('co-checkin-id');
+    if (cardCo) cardCo.style.display = 'none';
+    if (inpCo) inpCo.value = '';
+    ULTIMO_DETALLE_CUENTA = null;
     await cargarReservacionesNeon();
     if (typeof cargarHistorialCheckouts === 'function') await cargarHistorialCheckouts();
+    if (typeof refrescarCabinasEnVivo === 'function') await refrescarCabinasEnVivo();
   } catch (e) {
     toast('Error de red al eliminar reservación', 'err');
   }
