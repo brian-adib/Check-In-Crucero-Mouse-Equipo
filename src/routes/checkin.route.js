@@ -49,6 +49,7 @@ router.get('/', (req, res) => {
 
 router.get('/reservations', listReservations);
 router.post('/reservations', receiveReservation);
+router.delete('/reservations/:code', deleteReservation);
 router.post('/initiate', initiate);
 router.post('/confirm-reservation', confirmReservation);
 router.post('/pay', pay);

@@ -685,6 +685,22 @@ async function cargarReservacionesNeon() {
   }
 }
 
+async function eliminarReservacionDesdeTabla(numReservacion) {
+  if (!confirm('?Eliminar definitivamente la reservaci?n ' + numReservacion + ' y liberar su cabina?')) return;
+  try {
+    const res = await fetch('/api/check-in/reservations/' + encodeURIComponent(numReservacion), { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      return toast(data.error?.message || 'No se pudo eliminar la reservaci?n', 'err');
+    }
+    toast('Reservaci?n ' + numReservacion + ' eliminada', 'ok');
+    await cargarReservacionesNeon();
+    if (typeof cargarHistorialCheckouts === 'function') await cargarHistorialCheckouts();
+  } catch (e) {
+    toast('Error de red al eliminar reservaci?n', 'err');
+  }
+}
+
 function iniciarDesdeTabla(numReservacion) {
   const input = document.getElementById('group-code-input');
   if (input) input.value = numReservacion;

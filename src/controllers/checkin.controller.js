@@ -237,3 +237,12 @@ export const demoReset = async (_req, res, next) => {
     next(error);
   }
 };
+
+export const deleteReservation = async (req, res, next) => {
+  try {
+    const result = await checkinService.deleteReservationByCode(req.params.code);
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
