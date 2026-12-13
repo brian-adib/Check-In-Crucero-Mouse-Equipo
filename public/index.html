@@ -1657,24 +1657,197 @@ async function ejecutarPagoBancoDirecto() {
   }
 }/* ================= EXPORTAR FORMATO FR011 ================= */
 function generarFR011() {
-  if (!W || !currentCheckInId) return toast("Primero debes iniciar un Check-in válido", "warn");
+  if (!W || !currentCheckInId) return toast("Primero debes iniciar un Check-in v?lido", "warn");
   var now = new Date();
-  var fecha = now.toLocaleDateString("es-MX");
-  var hora = now.toLocaleTimeString("es-MX", {hour12:false});
-  var cabTxt = W.cab ? ((W.cab.num || W.cab.id) + (W.cab.cat ? " · " + W.cab.cat : "")) : "PENDIENTE";
-  var detEq = Array.isArray(W.piezas) && W.piezas.length ? W.piezas.map(function(p,i){ return "#" + (i+1) + " [" + p.tipo + "] " + p.descripcion; }).join("; ") : "Sin piezas documentadas";
-  var obs = (W.upgradeInfo ? W.upgradeInfo + " | " : "") + "Equipaje: " + detEq;
-  var body = "<table><tr><th>(1) No. REGISTRO</th><td>CHK-" + currentCheckInId + "</td></tr>" +
-    "<tr><th>(2) No. RESERVACIÓN</th><td>" + W.id + "</td></tr>" +
-    "<tr><th>(3) FECHA</th><td>" + fecha + "</td></tr>" +
-    "<tr><th>(4) HORA</th><td>" + hora + "</td></tr>" +
-    "<tr><th>(5) PASAJERO</th><td>" + W.nombre + " (ID: " + W.idCliente + ")</td></tr>" +
-    "<tr><th>(6) DOCUMENTO</th><td>" + (W.documento || "N/A") + "</td></tr>" +
-    "<tr><th>(7) No. CABINA</th><td>" + cabTxt + "</td></tr>" +
-    "<tr><th>(8) No. PIEZAS EQUIPAJE</th><td>" + (Array.isArray(W.piezas) ? W.piezas.length : 0) + " pieza(s)</td></tr>" +
-    "<tr><th>(9) RECEPCIONISTA</th><td>Admin (Terminal Marítima)</td></tr>" +
-    "<tr><th colspan=\"2\">(10) OBSERVACIONES</th></tr>" +
-    "<tr><td colspan=\"2\" style=\"height:48px\">" + obs + "</td></tr></table>" +
-    "<div class=\"firma\">(11) FIRMA DEL PASAJERO</div>";
-  imprimirDocHTML("F011 - Formato para Registro de Pasajero (Check-In)", body);
+  var fechaStr = now.toLocaleDateString("es-MX", { day: "2-digit", month: "2-digit", year: "numeric" });
+  var horaStr = now.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  var piezasTxt = Array.isArray(W.piezas) && W.piezas.length ? W.piezas.length + " pieza(s) ? " + W.piezas.map(function(p, i){ return "#" + (i+1) + " [" + p.tipo + "] " + p.descripcion; }).join("; ") : "0 pieza(s)";
+  var cabinaDesc = W.cab ? (W.cab.num || W.cab.id) + (W.cab.cat ? " ? " + W.cab.cat : "") : "PENDIENTE";
+  var obsTexto = (W.upgradeInfo ? W.upgradeInfo + " ? " : "") + "Viaje: " + (W.viaje || "Pac?fico Mexicano") + " ? Tarjeta: " + (W.tarjeta || "N/A");
+  var v = window.open("", "_blank"); if (!v) return;
+  v.document.write("<html><head><title>F011 - Registro de Pasajero</title><style>body{font-family:Arial,sans-serif;padding:34px;color:#111}.top{border:1px solid #cbd5e1;padding:14px;text-align:center;margin-bottom:14px}.top h2{margin:4px 0;color:#0b3b60;font-size:17px;text-transform:uppercase}.sub{background:#0b3b60;color:#fff;padding:8px 12px;font-weight:bold;font-size:13px;text-align:center;margin-bottom:16px}table{width:100%;border-collapse:collapse}td{border:1px solid #cbd5e1;padding:9px 12px;font-size:13px}.lbl{width:34%;font-weight:bold;color:#0b3b60;background:#f8fafc}.obs{height:64px;vertical-align:top}.firma{margin-top:54px;text-align:center}.linea{border-top:1px solid #111;width:260px;margin:0 auto 6px}</style></head><body>" +
+    "<div class=\"top\"><h2>CRUCERO MOUSE ? TERMINAL MAR?TIMA</h2><small>F011 ? FORMATO PARA REGISTRO DE PASAJERO (CHECK-IN DE CRUCERO)</small></div>" +
+    "<div class=\"sub\">DATOS DE EMBARQUE Y EQUIPAJE DOCUMENTADO</div>" +
+    "<table>" +
+    "<tr><td class=\"lbl\">No. REGISTRO</td><td>(1) CHK-" + currentCheckInId + "</td></tr>" +
+    "<tr><td class=\"lbl\">No. RESERVACI?N</td><td>(2) " + (W.id || "") + " (" + (W.checkInIds ? W.checkInIds.length : 1) + " pasajero(s))</td></tr>" +
+    "<tr><td class=\"lbl\">FECHA</td><td>(3) " + fechaStr + "</td></tr>" +
+    "<tr><td class=\"lbl\">HORA</td><td>(4) " + horaStr + "</td></tr>" +
+    "<tr><td class=\"lbl\">PASAJERO</td><td>(5) " + (W.nombre || "") + " (ID: " + (W.idCliente || "") + ")</td></tr>" +
+    "<tr><td class=\"lbl\">DOCUMENTO</td><td>(6) " + (W.documento || "Identificaci?n Oficial") + "</td></tr>" +
+    "<tr><td class=\"lbl\">No. CABINA</td><td>(7) " + cabinaDesc + "</td></tr>" +
+    "<tr><td class=\"lbl\">No. PIEZAS EQUIPAJE</td><td>(8) " + piezasTxt + "</td></tr>" +
+    "<tr><td class=\"lbl\">RECEPCIONISTA</td><td>(9) Admin (Terminal Mar?tima)</td></tr>" +
+    "<tr><td class=\"lbl\">OBSERVACIONES</td><td class=\"obs\">(10) " + obsTexto + "</td></tr>" +
+    "</table><div class=\"firma\"><div class=\"linea\"></div><strong>FIRMA DEL PASAJERO</strong><br><small>(11)</small></div></body></html>");
+  v.document.close(); v.focus(); v.print();
 }
+</script>
+
+<script>
+(function () {
+  if (window.__antiDoubleClickShield) return;
+  window.__antiDoubleClickShield = true;
+  let pendingMutations = 0;
+  const origFetch = window.fetch;
+  function toggleButtons(lock) {
+    document.querySelectorAll('button').forEach((btn) => {
+      if (lock) {
+        if (!btn.disabled) {
+          btn.dataset.shieldLocked = '1';
+          btn.disabled = true;
+          btn.style.opacity = '0.65';
+          btn.style.cursor = 'wait';
+        }
+      } else if (btn.dataset.shieldLocked === '1') {
+        delete btn.dataset.shieldLocked;
+        btn.disabled = false;
+        btn.style.opacity = '';
+        btn.style.cursor = '';
+      }
+    });
+  }
+  window.fetch = async function (...args) {
+    const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+    const method = (args[1]?.method || 'GET').toUpperCase();
+    const isApiMutation = url.includes('/api/') && method !== 'GET';
+    if (isApiMutation) {
+      pendingMutations++;
+      toggleButtons(true);
+    }
+    try {
+      return await origFetch.apply(this, args);
+    } finally {
+      if (isApiMutation) {
+        pendingMutations = Math.max(0, pendingMutations - 1);
+        if (pendingMutations === 0) toggleButtons(false);
+      }
+    }
+  };
+})();
+</script>
+<script>
+(function () {
+  if (window.__realtimeSyncInstalled) return;
+  window.__realtimeSyncInstalled = true;
+
+  let syncRunning = false;
+
+  async function refreshActiveViews() {
+    if (document.hidden || syncRunning) return;
+    // No interrumpir si el usuario está escribiendo dentro de un input
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+    syncRunning = true;
+    try {
+      if (typeof cargarDashboard === 'function') await cargarDashboard();
+      if (typeof loadReservations === 'function') await loadReservations();
+      if (typeof cargarCabinas === 'function') await cargarCabinas();
+      if (typeof loadCabins === 'function') await loadCabins();
+      if (typeof cargarMetricas === 'function') await cargarMetricas();
+
+      // Si hay un Check-in seleccionado en Check-out, refrescar su estado de cuenta en vivo
+      const coInput = document.getElementById('co-checkin-id');
+      if (coInput && coInput.value.trim() && typeof consultarEstadoCuenta === 'function') {
+        const coSection = coInput.closest('section, div[id*="checkout"], .tab-content');
+        if (!coSection || !coSection.classList.contains('hidden')) {
+          await consultarEstadoCuenta(true);
+        }
+      }
+    } catch (_) {
+      // Silencioso en segundo plano
+    } finally {
+      syncRunning = false;
+    }
+  }
+
+  // 1. Actualización automática cada 8 segundos mientras la pestaña esté visible
+  setInterval(refreshActiveViews, 20000);
+
+  // 2. Refresco inmediato 600ms después de completar cualquier operación POST/PUT/DELETE
+  const prevFetch = window.fetch;
+  window.fetch = async function (...args) {
+    const res = await prevFetch.apply(this, args);
+    const url = typeof args[0] === 'string' ? args[0] : (args[0]?.url || '');
+    const method = (args[1]?.method || 'GET').toUpperCase();
+    if (url.includes('/api/') && method !== 'GET' && res.ok) {
+      setTimeout(refreshActiveViews, 600);
+    }
+    return res;
+  };
+})();
+</script>
+<script>
+(function () {
+  if (window.__demoHelpersInstalled) return;
+  window.__demoHelpersInstalled = true;
+
+  // A. Badge visual de estado de red / contingencia
+  const badge = document.createElement('div');
+  badge.id = 'net-resilience-badge';
+  badge.style.cssText = 'position:fixed;bottom:14px;left:14px;z-index:9999;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;background:#0f2922;color:#6ee7b7;border:1px solid #10b981;box-shadow:0 4px 12px rgba(0,0,0,.25);display:flex;align-items:center;gap:6px;';
+  badge.innerHTML = '';
+  document.body.appendChild(badge);
+
+  // B. Botón rápido de Reinicio Demo (visible en vista Gerente o con Alt+R)
+
+  // C. Autocompletar tarjeta/CVV en Check-out si están vacíos y detectar modo contingencia en respuestas
+  const origFetch = window.fetch;
+  window.fetch = async function (...args) {
+    let [resource, config] = args;
+    const url = typeof resource === 'string' ? resource : (resource?.url || '');
+
+    if (url.includes('/api/check-in/checkout') && (config?.method || '').toUpperCase() === 'POST' && config?.body) {
+      try {
+        const bodyObj = JSON.parse(config.body);
+        const docInput = document.getElementById('co-doc');
+        const cvvInput = document.getElementById('co-cvv');
+        if (!bodyObj.documentNumber) {
+          bodyObj.documentNumber = (docInput && docInput.value.trim()) || '4532015112830366';
+          if (docInput && !docInput.value.trim()) docInput.value = bodyObj.documentNumber;
+        }
+        if (!bodyObj.cvv) {
+          bodyObj.cvv = (cvvInput && cvvInput.value.trim()) || '123';
+          if (cvvInput && !cvvInput.value.trim()) cvvInput.value = bodyObj.cvv;
+        }
+        config = { ...config, body: JSON.stringify(bodyObj) };
+        args = [resource, config];
+      } catch (_) {}
+    }
+
+    const res = await origFetch.apply(this, args);
+
+    if (url.includes('/api/check-in')) {
+      try {
+        const clone = res.clone();
+        const json = await clone.json();
+        const payload = json?.data || {};
+        const isFallback = Boolean(
+          payload.fallbackMode ||
+          payload.pendingCharge ||
+          String(payload.message || '').toLowerCase().includes('contingencia')
+        );
+        const dot = document.getElementById('net-dot');
+        const txt = document.getElementById('net-text');
+        if (isFallback) {
+          badge.style.background = '#3b2608';
+          badge.style.color = '#fcd34d';
+          badge.style.borderColor = '#f59e0b';
+          if (dot) dot.style.background = '#f59e0b';
+          if (txt) txt.textContent = 'Contingencia Activa (Respaldo Neon)';
+        } else if (res.ok) {
+          badge.style.background = '#0f2922';
+          badge.style.color = '#6ee7b7';
+          badge.style.borderColor = '#10b981';
+          if (dot) dot.style.background = '#10b981';
+          if (txt) txt.textContent = 'Red Microservicios: En Línea';
+        }
+      } catch (_) {}
+    }
+    return res;
+  };
+})();
+</script>
+</body>
+</html>
