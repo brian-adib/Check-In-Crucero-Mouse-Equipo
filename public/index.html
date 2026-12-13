@@ -632,7 +632,7 @@ async function cargarReservacionesNeon() {
   if (!tbody) return;
 
   try {
-    const res = await fetch('/api/check-in/reservations');
+    tbody.innerHTML = '<tr><td colspan="8" class="mut">Actualizando reservaciones desde Neon...</td></tr>'; const res = await fetch('/api/check-in/reservations?t=' + Date.now(), { cache: 'no-store' });
     const data = await res.json();
     if (data.success && Array.isArray(data.data)) {
       RESERVACIONES_CACHE = data.data;
@@ -1325,8 +1325,9 @@ function renderCheckout() {
 async function cargarHistorialCheckouts() {
   const tbody = document.getElementById('tabla-checkouts-body');
   if (!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="7" class="mut">Actualizando pasajeros disponibles...</td></tr>';
   try {
-    const res = await fetch('/api/check-in/reservations');
+    const res = await fetch('/api/check-in/reservations?t=' + Date.now(), { cache: 'no-store' });
     const data = await res.json();
     if (!data.success || !Array.isArray(data.data)) {
       tbody.innerHTML = '<tr><td colspan="7" class="mut">No se pudo cargar el historial.</td></tr>';
@@ -1537,7 +1538,7 @@ async function verificarSemaforoVecinos() {
   const cont = document.getElementById('semaforo-vecinos');
   if (!cont) return;
   try {
-    const res = await fetch('/api/check-in/integrations-status');
+    cont.innerHTML = '<div class="stat-pill"><span style="color:#3b82f6; font-size:22px; line-height:1;">?</span> Probando red...</div>'; const res = await fetch('/api/check-in/integrations-status?t=' + Date.now(), { cache: 'no-store' });
     const json = await res.json();
     if (!json.success) return;
     const svcs = Object.values(json.data.services || {});
@@ -1621,7 +1622,8 @@ setInterval(() => {
     syncRunning = true;
     try {
       if (typeof cargarDashboard === 'function') await cargarDashboard();
-      if (typeof loadReservations === 'function') await loadReservations();
+      if (typeof cargarReservacionesNeon === 'function') await cargarReservacionesNeon();
+      if (typeof cargarHistorialCheckouts === 'function') await cargarHistorialCheckouts();
       if (typeof cargarCabinas === 'function') await cargarCabinas();
       if (typeof loadCabins === 'function') await loadCabins();
       if (typeof cargarMetricas === 'function') await cargarMetricas();
