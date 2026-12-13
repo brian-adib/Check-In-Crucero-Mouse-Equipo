@@ -740,8 +740,7 @@ export const assignCabin = async (data) => {
               cursor.setUTCDate(cursor.getUTCDate() + 1);
             }
             const fechaInicioLibre = cursor.toISOString().slice(0, 10);
-            cursor.setUTCDate(cursor.getUTCDate() + 4);
-            const fechaFinLibre = cursor.toISOString().slice(0, 10);
+            const fechaFinLibre = fechaInicioLibre;
 
             const apartado = await fetchExternalService(`${apiV1Root}/apartados`, {
               method: 'POST',
