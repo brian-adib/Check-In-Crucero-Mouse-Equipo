@@ -1681,7 +1681,10 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
       const fechaBanco = Number.isNaN(parsedFecha.getTime()) ? new Date() : parsedFecha;
 
 
-            let idCargoPrincipal = cargosInboundCabinas[0]?.id_cargo || null;
+            const cargosParaLiquidar = cargosInboundCabinas.map((c) => ({
+        id_cargo: c.id_cargo,
+        monto: Number(c.monto || 0),
+      }));
 
       if (montoRemoto > 0) {
         const cRem = await client.query(
@@ -1690,48 +1693,45 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
            RETURNING id_cargo`,
           [idCuenta, idReportEstado, (cabinReport.reason || 'Cargo Check-out').slice(0, 250), montoRemoto]
         );
-        if (!idCargoPrincipal) idCargoPrincipal = cRem.rows[0].id_cargo;
+        cargosParaLiquidar.push({ id_cargo: cRem.rows[0].id_cargo, monto: montoRemoto });
       }
 
       for (const m of manualList) {
-        if (Number(m?.monto || 0) > 0) {
+        const montoM = Number(m?.monto || 0);
+        if (montoM > 0) {
           const cMan = await client.query(
             `INSERT INTO cargo (id_cuenta, id_report_estado, descripcion, monto)
              VALUES ($1, $2, $3, $4)
              RETURNING id_cargo`,
-            [idCuenta, idReportEstado, `[${m.tipo || 'Cargo'}] ${m.concepto || 'Cargo adicional'}`.slice(0, 250), Number(m.monto)]
+            [idCuenta, idReportEstado, `[${m.tipo || 'Cargo'}] ${m.concepto || 'Cargo adicional'}`.slice(0, 250), montoM]
           );
-          if (!idCargoPrincipal) idCargoPrincipal = cMan.rows[0].id_cargo;
+          cargosParaLiquidar.push({ id_cargo: cMan.rows[0].id_cargo, monto: montoM });
         }
       }
 
-      const cobroRes = await client.query(
-        `INSERT INTO cobro (id_cargo, forma_pago, ultimos4, monto)
-         VALUES ($1, 'Tarjeta', $2, $3)
-         RETURNING id_cobro`,
-        [idCargoPrincipal, ultimos4, totalACobrar]
-      );
-      for (let i = 1; i < cargosInboundCabinas.length; i++) {
+      for (const itemCargo of cargosParaLiquidar) {
+        const cobroRes = await client.query(
+          `INSERT INTO cobro (id_cargo, forma_pago, ultimos4, monto)
+           VALUES ($1, 'Tarjeta', $2, $3)
+           RETURNING id_cobro`,
+          [itemCargo.id_cargo, ultimos4, itemCargo.monto]
+        );
+
         await client.query(
-          'INSERT INTO cobro (id_cargo, forma_pago, ultimos4, monto) VALUES ($1, $2, $3, 0)',
-          [cargosInboundCabinas[i].id_cargo, 'Tarjeta', ultimos4]
+          `INSERT INTO deposito (id_cobro, monto, estado, edo_trans, cta_dest, folio_confirmacion, fecha_respuesta, payload_externo)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [
+            cobroRes.rows[0].id_cobro,
+            itemCargo.monto,
+            estadoDeposito,
+            edoTrans,
+            cuentaDestino,
+            folio,
+            fechaBanco,
+            JSON.stringify(bankResult),
+          ]
         );
       }
-
-      await client.query(
-        `INSERT INTO deposito (id_cobro, monto, estado, edo_trans, cta_dest, folio_confirmacion, fecha_respuesta, payload_externo)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [
-          cobroRes.rows[0].id_cobro,
-          totalACobrar,
-          estadoDeposito,
-          edoTrans,
-          cuentaDestino,
-          folio,
-          fechaBanco,
-          JSON.stringify(bankResult),
-        ]
-      );
 
       await client.query(
         `INSERT INTO comprobante (id_cuenta, monto_cobrado, folio_deposito) VALUES ($1, $2, $3)`,
