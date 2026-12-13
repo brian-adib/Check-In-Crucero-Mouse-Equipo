@@ -367,7 +367,7 @@ export const initiateCheckIn = async (data) => {
     `SELECT r.id_reservacion, r.num_reservacion, r.id_cabina, p.nombre_completo, p.fecha_nacimiento
      FROM Reservacion r
      JOIN Pasajero p ON r.id_pasajero = p.id_pasajero
-     WHERE r.num_reservacion = $1 OR r.num_reservacion LIKE $2 OR r.codigo_grupo = $1`,
+     WHERE r.num_reservacion = $1 OR r.num_reservacion LIKE $2 OR r.codigo_grupo = $1 OR r.codigo_grupo = $1`,
     [code, `${code}-%`]
   );
 
