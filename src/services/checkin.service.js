@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 
 const RESERVATIONS_URL = process.env.RESERVATIONS_URL || 'http://localhost:3001/api/reservations/confirm';
 const BANK_URL = process.env.BANK_URL || 'http://localhost:3002/api/bank/charge';
-const CABIN_AVAILABILITY_URL = process.env.CABIN_AVAILABILITY_URL || 'https://trycloudflare.com';
+const CABIN_AVAILABILITY_URL = process.env.CABIN_AVAILABILITY_URL || ('https://' + 'cabinas' + '.vercel.app/api/v1');
 const CABIN_CHECKOUT_URL = process.env.CABIN_CHECKOUT_URL || 'https://trycloudflare.com';
 const BOARDING_URL = process.env.BOARDING_URL || 'https://vercel.app';
 const LUGGAGE_URL = process.env.LUGGAGE_URL || 'https://vercel.app';
@@ -670,7 +670,7 @@ export const assignCabin = async (data) => {
   const targetUrl = (process.env.CABIN_AVAILABILITY_URL || CABIN_AVAILABILITY_URL).trim();
 
   const resInfo = await pool.query(
-    `SELECT r.paquete, r.ultimos4_tarj, p.nombre_completo, p.id_cliente_externo
+    `SELECT r.num_reservacion, r.paquete, r.ultimos4_tarj, p.nombre_completo, p.id_cliente_externo
      FROM Registro_checkin rc
      JOIN Reservacion r ON rc.id_reservacion = r.id_reservacion
      JOIN Pasajero p ON r.id_pasajero = p.id_pasajero
@@ -720,9 +720,15 @@ export const assignCabin = async (data) => {
       }
 
       let checkinCab;
+      const ckBody = JSON.stringify({
+        checkin_id: `CHK-${idRegistro}`,
+        no_reservacion: paxData.num_reservacion || `RES-${idRegistro}`,
+        cliente: paxData.nombre_completo || 'Pasajero Check-in',
+      });
       try {
         checkinCab = await fetchExternalService(`${cleanBase}/${externalCabinId}/checkin`, {
           method: 'POST',
+          body: ckBody,
         });
       } catch (eCheckin) {
         if (String(eCheckin.message).includes('409')) {
@@ -733,22 +739,27 @@ export const assignCabin = async (data) => {
               body: JSON.stringify({
                 cliente: paxData.nombre_completo || 'Pasajero Check-in',
                 id_cabina: externalCabinId,
+                no_reservacion: paxData.num_reservacion || `RES-${idRegistro}`,
               }),
             });
             const apartadoId = apartado.id || apartado.id_apartado || apartado.data?.id;
             if (apartadoId) {
               await fetchExternalService(`${apiV1Root}/apartados/${apartadoId}/pago`, {
                 method: 'POST',
-                body: JSON.stringify({ pagado: true }),
+                body: JSON.stringify({
+                  pagado: true,
+                  referencia_pago: `CHK-${idRegistro}`,
+                }),
               });
-              await fetchExternalService(`${cleanBase}/${externalCabinId}/checkin`, {
+              checkinCab = await fetchExternalService(`${cleanBase}/${externalCabinId}/checkin`, {
                 method: 'POST',
+                body: ckBody,
               });
             }
           } catch (apartErr) {
             console.warn('[WARN CABINAS 409] Apartado/checkin externo:', apartErr.message);
           }
-          checkinCab = { ok: true, localOverride: true };
+          if (!checkinCab) checkinCab = { ok: true, localOverride: true };
         } else {
           throw eCheckin;
         }
