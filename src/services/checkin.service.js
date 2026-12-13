@@ -817,20 +817,50 @@ export const assignCabin = async (data) => {
       [idRegistro, idCabina, isCabinServiceOffline ? 'Pendiente Sync' : 'Asignada']
     );
 
-    await client.query(
-      `UPDATE Registro_checkin SET id_cabina = $1, estado = 'En proceso'
-       WHERE id_registro = $2
-          OR id_reservacion IN (
-            SELECT r2.id_reservacion FROM Reservacion r2
-            WHERE r2.codigo_grupo IS NOT NULL
-              AND r2.codigo_grupo = (
-                SELECT r1.codigo_grupo FROM Registro_checkin rc1
-                JOIN Reservacion r1 ON rc1.id_reservacion = r1.id_reservacion
-                WHERE rc1.id_registro = $2
-              )
+    const groupRes = await client.query(
+      `SELECT r2.id_reservacion
+       FROM Reservacion r2
+       WHERE r2.id_reservacion = (SELECT id_reservacion FROM Registro_checkin WHERE id_registro = $1)
+          OR (
+            r2.codigo_grupo IS NOT NULL
+            AND r2.codigo_grupo = (
+              SELECT r1.codigo_grupo FROM Registro_checkin rc1
+              JOIN Reservacion r1 ON rc1.id_reservacion = r1.id_reservacion
+              WHERE rc1.id_registro = $1
+            )
           )`,
-      [idCabina, idRegistro]
+      [idRegistro]
     );
+    const groupResIds = groupRes.rows.map((row) => row.id_reservacion);
+
+    if (groupResIds.length > 0) {
+      await client.query(
+        `UPDATE Reservacion SET id_cabina = $1 WHERE id_reservacion = ANY($2::int[])`,
+        [idCabina, groupResIds]
+      );
+      await client.query(
+        `INSERT INTO Registro_checkin (id_reservacion, id_cabina, estado)
+         SELECT unnest($2::int[]), $1, 'En proceso'
+         WHERE NOT EXISTS (
+           SELECT 1 FROM Registro_checkin rc WHERE rc.id_reservacion = ANY($2::int[])
+         )`,
+        [idCabina, groupResIds]
+      );
+      await client.query(
+        `INSERT INTO Registro_checkin (id_reservacion, id_cabina, estado)
+         SELECT r_id, $1, 'En proceso'
+         FROM unnest($2::int[]) AS r_id
+         WHERE NOT EXISTS (
+           SELECT 1 FROM Registro_checkin rc WHERE rc.id_reservacion = r_id
+         )`,
+        [idCabina, groupResIds]
+      );
+      await client.query(
+        `UPDATE Registro_checkin SET id_cabina = $1, estado = 'En proceso'
+         WHERE id_registro = $2 OR id_reservacion = ANY($3::int[])`,
+        [idCabina, idRegistro, groupResIds]
+      );
+    }
 
     await client.query('COMMIT');
   } catch (error) {
@@ -1766,8 +1796,9 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
     ]);
 
     if (idCabina) {
+      await client.query(`ALTER TABLE cabina ALTER COLUMN estado TYPE VARCHAR(30)`);
       const nuevoEstadoSalida = hasCharges ? 'Mantenimiento' : 'Limpieza';
-      const nuevoEstatusOp = hasCharges ? 'LIBRE ? MANTENIMIENTO' : 'LIBRE ? LIMPIEZA';
+      const nuevoEstatusOp = hasCharges ? 'LIBRE \u00b7 MANTENIMIENTO' : 'LIBRE \u00b7 LIMPIEZA';
       await client.query(
         `UPDATE Cabina SET estado = $1, estatus_operativo = $2, en_mantenimiento = true WHERE id_cabina = $3`,
         [nuevoEstadoSalida, nuevoEstatusOp, idCabina]

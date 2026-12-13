@@ -132,7 +132,10 @@ const schemaSQL = `
   ALTER TABLE Reservacion ADD COLUMN IF NOT EXISTS payload_externo JSONB;
   ALTER TABLE Cabina ADD COLUMN IF NOT EXISTS payload_externo JSONB;
   ALTER TABLE reporte_estado ADD COLUMN IF NOT EXISTS payload_externo JSONB;
-  ALTER TABLE deposito ADD COLUMN IF NOT EXISTS payload_externo JSONB;
+  ALTER TABLE cabina
+  ALTER COLUMN estado TYPE VARCHAR(30);
+
+ALTER TABLE deposito ADD COLUMN IF NOT EXISTS payload_externo JSONB;
 
   ALTER TABLE Pasajero
     ADD COLUMN IF NOT EXISTS id_cliente_externo VARCHAR(60),
