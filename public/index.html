@@ -1429,8 +1429,13 @@ async function consultarDetalleCuentaCheckout() {
     badgeEl.textContent = d.estado_cuenta || 'Abierta';
     badgeEl.className = `tag ${d.totalPendiente > 0 ? 'err' : 'ok'}`;
 
-    const pendientes = Array.isArray(d.cargosPendientes) ? d.cargosPendientes : [];
-    const pagados = Array.isArray(d.cargosPagados) ? d.cargosPagados : [];
+    const rawPend = Array.isArray(d.cargosPendientes) ? d.cargosPendientes : [];
+    const rawPag = Array.isArray(d.cargosPagados) ? d.cargosPagados : [];
+    const pendCont = rawPag.filter(c => String(c.folio_confirmacion || '').startsWith('PEND-'));
+    const pendientes = rawPend.concat(pendCont);
+    const pagados = rawPag.filter(c => !String(c.folio_confirmacion || '').startsWith('PEND-'));
+    d.totalPendiente = pendientes.reduce((s, c) => s + Number(c.monto || 0), 0);
+    badgeEl.className = `tag ${d.totalPendiente > 0 ? 'err' : 'ok'}`;
 
     if (pendientes.length === 0 && pagados.length === 0) {
       itemsDiv.innerHTML = `<p class="mut" style="font-size:14px;">Sin consumos ni daños registrados en esta cabina.</p>`;
@@ -1470,8 +1475,8 @@ function exportarDetalleCuentaPDF() {
     : `<tr><td colspan="3">Sin consumos ni daños registrados en esta cabina</td></tr>`;
 
     var now = new Date();
-  var detStr = (d.cargos && d.cargos.length) ? d.cargos.map(function(c){ return c.descripcion + " ($" + Number(c.monto).toFixed(2) + " MXN - " + (c.id_cobro ? "Cobrado" : "Pendiente") + ")"; }).join(" | ") : "Sin consumos ni daños registrados";
-  var bodyDet = "<table><tr><th>(1) No. RESERVACIÓN</th><td>" + (d.num_reservacion || "-") + "</td></tr><tr><th>(2) No. REGISTRO CHECK-IN</th><td>CHK-" + d.id_registro + "</td></tr><tr><th>(3) FECHA Y HORA</th><td>" + now.toLocaleDateString("es-MX") + " &middot; " + now.toLocaleTimeString("es-MX", {hour12:false}) + "</td></tr><tr><th>(4) PASAJERO TITULAR</th><td>" + (d.nombre_completo || "-") + " (" + (d.id_cliente_externo || "N/A") + ")</td></tr><tr><th>(5) No. CABINA</th><td>" + (d.num_cabina || "-") + " &middot; " + (d.categoria_tipo || "Estándar") + "</td></tr><tr><th>(6) CONSUMOS / DAÑOS CABINA</th><td>" + detStr + "</td></tr><tr><th>(7) SALDO PENDIENTE / COBRADO</th><td>Pendiente: <strong>$" + Number(d.totalPendiente || 0).toFixed(2) + " MXN</strong> | Cobrado: $" + Number(d.totalPagado || 0).toFixed(2) + " MXN</td></tr><tr><th>(8) ESTADO DE CUENTA</th><td>" + (d.estado_cuenta || "Abierta") + "</td></tr><tr><th>(9) RECEPCIONISTA</th><td>Admin (Terminal Marítima)</td></tr><tr><th colspan=\"2\">(10) OBSERVACIONES</th></tr><tr><td colspan=\"2\" style=\"height:48px\">Detalle de consumos a bordo y reporte de cabina</td></tr></table><div class=\"firma\">(11) FIRMA DEL PASAJERO</div>";
+  var pendBanc = (d.cargos || []).filter(function(c){ return !c.id_cobro || String(c.folio_confirmacion || "").indexOf("PEND-") === 0; }).reduce(function(s,c){ return s + Number(c.monto || 0); }, 0); var cobReal = (d.cargos || []).filter(function(c){ return c.id_cobro && String(c.folio_confirmacion || "").indexOf("PEND-") !== 0; }).reduce(function(s,c){ return s + Number(c.monto || 0); }, 0); var detStr = (d.cargos && d.cargos.length) ? d.cargos.map(function(c){ var esPend = !c.id_cobro || String(c.folio_confirmacion || "").indexOf("PEND-") === 0; return c.descripcion + " ($" + Number(c.monto).toFixed(2) + " MXN - " + (esPend ? "Pendiente de cobro" : "Cobrado") + ")"; }).join(" | ") : "Sin consumos ni daños registrados";
+  var bodyDet = "<table><tr><th>(1) No. RESERVACIÓN</th><td>" + (d.num_reservacion || "-") + "</td></tr><tr><th>(2) No. REGISTRO CHECK-IN</th><td>CHK-" + d.id_registro + "</td></tr><tr><th>(3) FECHA Y HORA</th><td>" + now.toLocaleDateString("es-MX") + " &middot; " + now.toLocaleTimeString("es-MX", {hour12:false}) + "</td></tr><tr><th>(4) PASAJERO TITULAR</th><td>" + (d.nombre_completo || "-") + " (" + (d.id_cliente_externo || "N/A") + ")</td></tr><tr><th>(5) No. CABINA</th><td>" + (d.num_cabina || "-") + " &middot; " + (d.categoria_tipo || "Estándar") + "</td></tr><tr><th>(6) CONSUMOS / DAÑOS CABINA</th><td>" + detStr + "</td></tr><tr><th>(7) SALDO PENDIENTE / COBRADO</th><td>Pendiente por cobrar: <strong>$" + pendBanc.toFixed(2) + " MXN</strong> | Cobrado en banco: $" + cobReal.toFixed(2) + " MXN</td></tr><tr><th>(8) ESTADO DE CUENTA</th><td>" + (d.estado_cuenta || "Abierta") + "</td></tr><tr><th>(9) RECEPCIONISTA</th><td>Admin (Terminal Marítima)</td></tr><tr><th colspan=\"2\">(10) OBSERVACIONES</th></tr><tr><td colspan=\"2\" style=\"height:48px\">Detalle de consumos a bordo y reporte de cabina</td></tr></table><div class=\"firma\">(11) FIRMA DEL PASAJERO</div>";
   imprimirDocHTML("Estado de Cuenta - Consumos y Daños", bodyDet, "EstadoCuenta_" + (d.num_reservacion || ("CHK-" + d.id_registro)));
 }
 
