@@ -299,11 +299,32 @@ button[onclick*="toggleTrace"], #trace-fab, .trace-btn {
   opacity: 0.92;
   box-shadow: 0 4px 14px rgba(0,0,0,0.2) !important;
 }
+/* SCROLLBARS PERSONALIZADOS */
+.sidebar-nav{scrollbar-width:thin;scrollbar-color:rgba(212,176,100,.45) transparent}
+.sidebar-nav::-webkit-scrollbar{width:5px}
+.sidebar-nav::-webkit-scrollbar-track{background:transparent}
+.sidebar-nav::-webkit-scrollbar-thumb{background:rgba(212,176,100,.35);border-radius:99px}
+.sidebar-nav::-webkit-scrollbar-thumb:hover{background:rgba(212,176,100,.7)}
+::-webkit-scrollbar{width:7px;height:7px}
+::-webkit-scrollbar-track{background:rgba(0,0,0,.04)}
+::-webkit-scrollbar-thumb{background:rgba(18,72,66,.28);border-radius:99px}
+::-webkit-scrollbar-thumb:hover{background:rgba(18,72,66,.5)}
+#btn-mob-menu,#mob-overlay{display:none}
+@media(max-width:900px){
+  #btn-mob-menu{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:8px;background:#124842;color:#fff;border:1px solid rgba(212,176,100,.45);font-weight:700;font-size:13px;cursor:pointer;margin-bottom:10px}
+  #mob-overlay.open{display:block;position:fixed;inset:0;background:rgba(0,0,0,.48);z-index:998}
+  .sidebar{position:fixed!important;left:0;top:0;bottom:0;width:272px!important;height:100dvh!important;z-index:999;transform:translateX(-105%);transition:transform .24s ease}
+  .sidebar.open{transform:translateX(0)}
+  .main-content{padding:14px!important;width:100%!important}
+  .stats-grid{grid-template-columns:1fr!important;gap:10px!important}
+  .card{padding:14px!important}
+  table{display:block;overflow-x:auto;white-space:nowrap}
+}
 </style>
 </head>
 <body>
 
-<aside class="sidebar">
+<div id="mob-overlay" onclick="toggleMobMenu(false)"></div><aside class="sidebar">
   <div class="sidebar-brand">
     <h1>Crucero Mouse</h1>
     <p></p>
@@ -321,7 +342,7 @@ button[onclick*="toggleTrace"], #trace-fab, .trace-btn {
   </div>
 </aside>
 
-<main class="main-content">
+<main class="main-content"><button id="btn-mob-menu" type="button" onclick="toggleMobMenu()">&#9776; Men&#250; Crucero</button>
   <header class="page-header">
     <div>
       <h1 id="page-title">Dashboard de Recepción</h1>
@@ -435,7 +456,7 @@ function imprimirDocHTML(tit, body){
   w.document.write("<html><head><title>" + tit + "</title><style>body{font-family:Arial;padding:30px;color:#222}h2{text-align:center;color:#0f3f3a;margin:0}p.sub{text-align:center;border-bottom:2px solid #b08a42;padding-bottom:10px;margin-bottom:18px}table{width:100%;border-collapse:collapse;margin-bottom:16px}th,td{border:1px solid #ccc;padding:8px;text-align:left;font-size:13px}th{background:#f3ead6;width:34%}</style></head><body><h2>Crucero Mouse</h2><p class=\"sub\"><b>" + tit + "</b></p>" + body + "</body></html>");
   w.document.close(); w.focus(); w.print();
 }
-function abrirDocPlantilla(tipo){
+function abrirDocPlantilla(tipo){ if (typeof toggleMobMenu === "function") toggleMobMenu(false);
   document.querySelectorAll(".nav-item").forEach(function(n){ n.classList.remove("active"); });
   var el = document.querySelector("[data-v=\"doc-" + tipo + "\"]"); if (el) el.classList.add("active");
   var em = (RESERVACIONES_CACHE || []).filter(function(r){ return r.id_checkin; });
@@ -453,6 +474,12 @@ function abrirDocPlantilla(tipo){
   var hist = em.length ? "<div class=\"card\"><h3>Registros Emitidos (" + em.length + ")</h3><table><tr><th>Folio</th><th>Reserva</th><th>Pasajero</th><th>Cabina</th><th>Documento</th></tr>" + rows + "</table></div>" : "";
   $("#view").innerHTML = hist + "<div class=\"card\"><div class=\"row\" style=\"justify-content:space-between\"><div><h3>Plantilla: " + d.tit + "</h3><p class=\"mut\">Vista previa lista para imprimir o guardar como PDF:</p></div><button class=\"btn\" id=\"btn-imp-doc\">Imprimir / PDF</button></div><div style=\"margin-top:14px;padding:18px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#222\"><h4 style=\"text-align:center;color:#0f3f3a;margin:0 0 12px\">Crucero Mouse &mdash; " + d.tit + "</h4>" + d.html + "</div></div>";
   document.getElementById("btn-imp-doc").onclick = function(){ imprimirDocHTML(d.tit, d.html); };
+}
+function toggleMobMenu(force){
+  var sb = document.querySelector(".sidebar"), ov = document.getElementById("mob-overlay");
+  if (!sb || !ov) return;
+  var open = typeof force === "boolean" ? force : !sb.classList.contains("open");
+  sb.classList.toggle("open", open); ov.classList.toggle("open", open);
 }
 function cambiarRol(rol) {
   rolActual = rol;
@@ -474,7 +501,7 @@ function cambiarRol(rol) {
   }
 }
 
-function irVista(v) {
+function irVista(v) { if (typeof toggleMobMenu === "function") toggleMobMenu(false);
   vistaActual = v;
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   if (v === 'inicio') {
