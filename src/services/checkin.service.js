@@ -741,9 +741,12 @@ export const assignCabin = async (data) => {
                 method: 'POST',
                 body: JSON.stringify({ pagado: true }),
               });
+              await fetchExternalService(`${cleanBase}/${externalCabinId}/checkin`, {
+                method: 'POST',
+              });
             }
           } catch (apartErr) {
-            console.warn('[WARN CABINAS 409] Apartado externo no requerido o rechazado:', apartErr.message);
+            console.warn('[WARN CABINAS 409] Apartado/checkin externo:', apartErr.message);
           }
           checkinCab = { ok: true, localOverride: true };
         } else {
