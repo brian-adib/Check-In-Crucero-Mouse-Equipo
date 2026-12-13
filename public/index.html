@@ -468,7 +468,7 @@ function abrirDocPlantilla(tipo){
   }).join("");
   var hist = em.length ? "<div class=\"card\"><h3>Registros en Sistema (" + em.length + ")</h3>" + nota + "<table><thead><tr><th>Folio</th><th>Reserva</th><th>Pasajero</th><th>Cabina</th><th>Documento</th></tr></thead><tbody>" + rows + "</tbody></table></div>" : "";
   $("#view").innerHTML = hist + "<div class=\"card\"><div class=\"row\" style=\"justify-content:space-between;align-items:center\"><div><h3>Plantilla Oficial: " + d.tit + "</h3>" + nota + "</div><button class=\"btn\" id=\"btn-imp-doc\">Imprimir / PDF</button></div><div class=\"f011-box\"><div class=\"f011-head\"><div><h4>Crucero Mouse</h4><small>" + d.tit + "</small></div><strong>RECEPCI&#211;N</strong></div><div style=\"padding:16px\">" + d.html + "</div></div></div>";
-  document.getElementById("btn-imp-doc").onclick = function(){ imprimirDocHTML(d.tit, d.html); };
+  document.getElementById("btn-imp-doc").onclick = function(){ imprimirDocHTML(d.tit, d.html, tipo === "fr011" ? "F011_CheckIn" : "Comprobante_CheckOut"); };
 }
 function cambiarRol(rol) {
   rolActual = rol;
