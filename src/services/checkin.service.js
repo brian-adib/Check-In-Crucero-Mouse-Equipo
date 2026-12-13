@@ -481,7 +481,7 @@ export const sendToReservations = async (checkInId) => {
 
     return { ...data, sentPayload: payloadRegisChk, fallbackMode: false };
   } catch (err) {
-    if (err.code === 'ERR_RESERVATION_REJECTED' || err.isBusinessRejection) {
+    if (err.code === 'ERR_RESERVATION_REJECTED' || (err.isBusinessRejection && err.statusCode !== 404)) {
       throw err;
     }
     console.warn(`[FALLBACK RESERVACIONES] Servicio no disponible (${err.message}). Continuando en modo contingencia.`);
