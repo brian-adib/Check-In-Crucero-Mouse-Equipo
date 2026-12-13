@@ -605,22 +605,31 @@ function descargarFR011DesdeTabla(checkInId) {
 }
 async function imprimirComprobanteCheckout(checkInId) {
   try {
-    const res = await fetch(`/api/check-in/${checkInId}/account`);
+    const res = await fetch("/api/check-in/" + checkInId + "/account");
     const json = await res.json();
-    if (!json.success) return toast('No se pudo obtener comprobante', 'err');
+    if (!json.success) return toast("No se pudo obtener comprobante", "err");
     const d = json.data;
     const pagados = d.cargosPagados || [];
-    const total = pagados.reduce((s, c) => s + Number(c.monto || 0), 0);
-    if (total <= 0) return toast('Sin consumos ni daños ($0.00 MXN): no se genera comprobante', 'warn');
-    const folio = pagados[0]?.folio_confirmacion || 'SIN-CARGOS';
-    const itemsHtml = pagados.length ? pagados.map(c => `<li>${c.descripcion}: <b>${Number(c.monto).toFixed(2)} MXN</b></li>`).join('') : '<li>Sin cargos adicionales ($0.00 MXN)</li>';
-    const win = window.open('', '_blank', 'width=520,height=620');
-    win.document.write(`<html><head><title>Comprobante Check-Out #${checkInId}</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#111}.card{border:1px solid #cbd5e1;border-radius:10px;padding:20px}ul{padding-left:18px;line-height:1.7}.tot{border-top:2px solid #0f3d3e;padding-top:12px;margin-top:14px;font-size:16px}</style></head><body><div class="card"><h2>Comprobante Oficial de Check-Out</h2><small>Crucero Mouse · Liquidación de Estancia</small><hr><p><b>Check-In ID:</b> #${checkInId}<br><b>Pasajero:</b> ${d.pasajero || 'Huésped'}<br><b>Cabina Liberada:</b> ${d.cabina || 'N/A'}<br><b>Folio Banco:</b> ${folio}<br><b>Estado Cuenta:</b> LIQUIDADO / CERRADA</p><b>Desglose:</b><ul>${itemsHtml}</ul><div class="tot"><b>Total Cobrado: ${total.toLocaleString('es-MX', {minimumFractionDigits:2})} MXN</b></div></div></body></html>`);
-    win.document.close();
-    setTimeout(() => win.print(), 350);
-  } catch (e) { toast('Error al generar comprobante', 'err'); }
+    const total = pagados.reduce(function(s, c){ return s + Number(c.monto || 0); }, 0);
+    if (total <= 0) return toast("Sin consumos ni daños ($0.00 MXN): no se genera comprobante", "warn");
+    const folio = pagados[0]?.folio_confirmacion || ("PAY-" + checkInId);
+    const now = new Date();
+    const det = pagados.map(function(c){ return c.descripcion + " ($" + Number(c.monto).toFixed(2) + " MXN)"; }).join(" | ");
+    const body = "<table><tr><th>(1) No. LIQUIDACIÓN</th><td>" + folio + "</td></tr>" +
+      "<tr><th>(2) No. REGISTRO CHECK-IN</th><td>CHK-" + checkInId + "</td></tr>" +
+      "<tr><th>(3) FECHA Y HORA SALIDA</th><td>" + now.toLocaleDateString("es-MX") + " &middot; " + now.toLocaleTimeString("es-MX", {hour12:false}) + "</td></tr>" +
+      "<tr><th>(4) PASAJERO TITULAR</th><td>" + (d.pasajero || "Huésped") + "</td></tr>" +
+      "<tr><th>(5) No. CABINA LIBERADA</th><td>" + (d.cabina || "-") + " &middot; Inspeccionada (Eq. 10)</td></tr>" +
+      "<tr><th>(6) CONSUMOS / DAÑOS CABINA</th><td>" + det + "</td></tr>" +
+      "<tr><th>(7) TOTAL LIQUIDADO (MXN)</th><td><strong>$" + total.toFixed(2) + " MXN</strong></td></tr>" +
+      "<tr><th>(8) MÉTODO Y CUENTA DESTINO</th><td>Liquidación Bancaria &rarr; CTA-0005</td></tr>" +
+      "<tr><th>(9) RECEPCIONISTA</th><td>Admin (Terminal Marítima)</td></tr>" +
+      "<tr><th colspan=\"2\">(10) OBSERVACIONES DE SALIDA</th></tr>" +
+      "<tr><td colspan=\"2\" style=\"height:48px\">Cargos y daños liquidados en su totalidad</td></tr></table>" +
+      "<div class=\"firma\">(11) FIRMA DEL PASAJERO</div>";
+    imprimirDocHTML("Comprobante Oficial de Check-Out (Consumos / Daños)", body);
+  } catch (e) { toast("Error al generar comprobante", "err"); }
 }
-
 async function cargarReservacionesNeon() {
   const tbody = document.getElementById('tabla-reservaciones-body');
   const statRes = document.getElementById('stat-reservas');
