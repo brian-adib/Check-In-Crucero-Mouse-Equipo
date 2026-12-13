@@ -446,9 +446,11 @@ function extrasSidebar(){
   "</div></details>" +
   "<div class=\"side-box\"><b>Cabinas (101-108)</b><div id=\"mini-cabs\" class=\"cab-mini\">" + cHtml + "</div></div>";
 }
-function imprimirDocHTML(tit, body){
+function imprimirDocHTML(tit, body, fileName){
   var w = window.open("", "_blank"); if (!w) return;
-  w.document.write("<html><head><title>" + tit + "</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#111}.hdr{background:#0b3b60;color:#fff;padding:16px 20px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center}.hdr h2{margin:0;font-size:16px;text-transform:uppercase}table{width:100%;border-collapse:collapse;margin-bottom:16px}th,td{border:1px solid #cbd5e1;padding:9px 11px;text-align:left;font-size:13px}th{background:#f1f5f9;color:#0b3b60;width:36%}.firma{margin-top:44px;text-align:center;border-top:1px solid #111;width:270px;margin-left:auto;margin-right:auto;padding-top:8px;font-size:12px;font-weight:bold}</style></head><body><div class=\"hdr\"><div><h2>Crucero Mouse</h2><small>" + tit + "</small></div><strong>RECEPCI&#211;N</strong></div>" + body + "</body></html>");
+  var fn = fileName || tit.replace(/[^a-zA-Z0-9_-]+/g, "_");
+  var css = "*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}body{font-family:Arial,sans-serif;padding:28px;color:#111}.hdr{background:#0b3b60!important;color:#fff!important;padding:16px 20px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center}.hdr h2{margin:0;font-size:16px;text-transform:uppercase}.hdr small{font-size:12px;opacity:.92}table{width:100%;border-collapse:collapse;margin-bottom:16px}th,td{border:1px solid #cbd5e1;padding:9px 11px;text-align:left;font-size:13px}th{background:#f1f5f9!important;color:#0b3b60!important;width:36%}.firma{margin-top:44px;text-align:center;border-top:1px solid #111;width:270px;margin-left:auto;margin-right:auto;padding-top:8px;font-size:12px;font-weight:bold}";
+  w.document.write("<html><head><title>" + fn + "</title><style>" + css + "</style></head><body><div class=\"hdr\"><div><h2>Crucero Mouse</h2><small>" + tit + "</small></div><strong>RECEPCI&#211;N</strong></div>" + body + "</body></html>");
   w.document.close(); w.focus(); w.print();
 }
 function abrirDocPlantilla(tipo){
@@ -1473,190 +1475,38 @@ function exportarDetalleCuentaPDF() {
         </tr>`).join('')
     : `<tr><td colspan="3">Sin consumos ni daños registrados en esta cabina</td></tr>`;
 
-  const w = window.open('', '_blank');
-  w.document.write(`
-    <!DOCTYPE html>
-    <html lang="es">
-    <head>
-      <meta charset="UTF-8">
-      <title>Estado de Cuenta - ${d.num_reservacion}</title>
-      <style>
-        body { font-family: 'Helvetica Neue', Arial, sans-serif; padding: 36px; color: #111; }
-        .box { border: 2px solid #0f3f3a; border-radius: 10px; padding: 24px; max-width: 700px; margin: 0 auto; }
-        h2 { color: #0f3f3a; margin: 0 0 4px; text-align: center; }
-        .sub { text-align: center; color: #555; font-size: 13px; margin-bottom: 20px; border-bottom: 2px solid #b08a42; padding-bottom: 12px; }
-        .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; margin-bottom: 16px; }
-        .meta div strong { display: block; color: #555; font-size: 11px; text-transform: uppercase; }
-        table { width: 100%; border-collapse: collapse; margin: 14px 0; }
-        th, td { border: 1px solid #ccc; padding: 10px 12px; font-size: 13px; text-align: left; }
-        th { background: #f3ead6; }
-        .tot { font-size: 15px; font-weight: bold; text-align: right; margin-top: 12px; color: #0f3f3a; }
-      </style>
-    </head>
-    <body>
-      <div class="box">
-        <h2>Crucero Mouse </h2>
-        <div class="sub">Estado de Cuenta · Detalle de Consumos y Daños<br>Check-In #${d.id_registro} · Reserva: ${d.num_reservacion}</div>
-        <div class="meta">
-          <div><strong>Pasajero</strong>${d.nombre_completo} (${d.id_cliente_externo || 'N/A'})</div>
-          <div><strong>Cabina</strong>${d.num_cabina || 'N/A'} (${d.categoria_tipo || 'Estándar'})</div>
-          <div><strong>Estado de Cuenta</strong>${d.estado_cuenta || 'Abierta'}</div>
-          <div><strong>Fecha de Emisión</strong>${new Date().toLocaleString()}</div>
-        </div>
-        <table>
-          <thead><tr><th>Concepto</th><th>Estatus</th><th style="text-align:right;">Monto</th></tr></thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-        <div class="tot">Total Ya Cobrado: $${Number(d.totalPagado || 0).toFixed(2)} MXN</div>
-        <div class="tot">Saldo Pendiente a Cobrar: $${Number(d.totalPendiente || 0).toFixed(2)} MXN</div>
-      </div>
-      <script>window.print();<\/script>
-    </body>
-    </html>
-  `);
-  w.document.close();
+    var now = new Date();
+  var detStr = (d.cargos && d.cargos.length) ? d.cargos.map(function(c){ return c.descripcion + " ($" + Number(c.monto).toFixed(2) + " MXN - " + (c.id_cobro ? "Cobrado" : "Pendiente") + ")"; }).join(" | ") : "Sin consumos ni daños registrados";
+  var bodyDet = "<table><tr><th>(1) No. RESERVACIÓN</th><td>" + (d.num_reservacion || "-") + "</td></tr><tr><th>(2) No. REGISTRO CHECK-IN</th><td>CHK-" + d.id_registro + "</td></tr><tr><th>(3) FECHA Y HORA</th><td>" + now.toLocaleDateString("es-MX") + " &middot; " + now.toLocaleTimeString("es-MX", {hour12:false}) + "</td></tr><tr><th>(4) PASAJERO TITULAR</th><td>" + (d.nombre_completo || "-") + " (" + (d.id_cliente_externo || "N/A") + ")</td></tr><tr><th>(5) No. CABINA</th><td>" + (d.num_cabina || "-") + " &middot; " + (d.categoria_tipo || "Estándar") + "</td></tr><tr><th>(6) CONSUMOS / DAÑOS CABINA</th><td>" + detStr + "</td></tr><tr><th>(7) SALDO PENDIENTE / COBRADO</th><td>Pendiente: <strong>$" + Number(d.totalPendiente || 0).toFixed(2) + " MXN</strong> | Cobrado: $" + Number(d.totalPagado || 0).toFixed(2) + " MXN</td></tr><tr><th>(8) ESTADO DE CUENTA</th><td>" + (d.estado_cuenta || "Abierta") + "</td></tr><tr><th>(9) RECEPCIONISTA</th><td>Admin (Terminal Marítima)</td></tr><tr><th colspan=\"2\">(10) OBSERVACIONES</th></tr><tr><td colspan=\"2\" style=\"height:48px\">Detalle de consumos a bordo y reporte de cabina</td></tr></table><div class=\"firma\">(11) FIRMA DEL PASAJERO</div>";
+  imprimirDocHTML("Estado de Cuenta - Consumos y Daños", bodyDet, "EstadoCuenta_" + (d.num_reservacion || ("CHK-" + d.id_registro)));
 }
 
-function imprimirComprobanteCheckout() {
+function imprimirComprobanteCheckout(checkInId) {
+  if (typeof checkInId === "number" || (typeof checkInId === "string" && /^\d+$/.test(checkInId))) {
+    fetch("/api/check-in/" + checkInId + "/account").then(function(r){ return r.json(); }).then(function(json){
+      if (!json.success) return toast("No se pudo obtener comprobante", "err");
+      var d = json.data, pag = d.cargosPagados || [];
+      var tot = pag.reduce(function(s, c){ return s + Number(c.monto || 0); }, 0);
+      if (tot <= 0) return toast("Sin consumos ni daños ($0.00 MXN): no se genera comprobante", "warn");
+      var fol = pag[0]?.folio_confirmacion || ("PAY-" + checkInId);
+      var reg = (RESERVACIONES_CACHE || []).find(function(x){ return Number(x.id_checkin) === Number(checkInId); });
+      var resCode = (reg && reg.num_reservacion) ? reg.num_reservacion : ("CHK-" + checkInId);
+      var now = new Date();
+      var det = pag.map(function(c){ return c.descripcion + " ($" + Number(c.monto).toFixed(2) + " MXN)"; }).join(" | ");
+      var body = "<table><tr><th>(1) No. LIQUIDACIÓN</th><td>" + fol + "</td></tr><tr><th>(2) No. REGISTRO CHECK-IN</th><td>CHK-" + checkInId + "</td></tr><tr><th>(3) FECHA Y HORA SALIDA</th><td>" + now.toLocaleDateString("es-MX") + " &middot; " + now.toLocaleTimeString("es-MX", {hour12:false}) + "</td></tr><tr><th>(4) PASAJERO TITULAR</th><td>" + (d.pasajero || "Huésped") + "</td></tr><tr><th>(5) No. CABINA LIBERADA</th><td>" + (d.cabina || "-") + " &middot; Inspeccionada (Eq. 10)</td></tr><tr><th>(6) CONSUMOS / DAÑOS CABINA</th><td>" + det + "</td></tr><tr><th>(7) TOTAL LIQUIDADO (MXN)</th><td><strong>$" + tot.toFixed(2) + " MXN</strong></td></tr><tr><th>(8) MÉTODO Y CUENTA DESTINO</th><td>Liquidación Bancaria &rarr; CTA-0005</td></tr><tr><th>(9) RECEPCIONISTA</th><td>Admin (Terminal Marítima)</td></tr><tr><th colspan=\"2\">(10) OBSERVACIONES DE SALIDA</th></tr><tr><td colspan=\"2\" style=\"height:48px\">Cargos y daños liquidados en su totalidad</td></tr></table><div class=\"firma\">(11) FIRMA DEL PASAJERO</div>";
+      imprimirDocHTML("Comprobante Oficial de Check-Out (Consumos / Daños)", body, "Comprobante_CheckOut_" + resCode);
+    });
+    return;
+  }
   if (!ULTIMO_COMPROBANTE_CO) return;
-  const r = ULTIMO_COMPROBANTE_CO;
-  const rowsHtml = (r.desglose && r.desglose.length > 0)
-    ? r.desglose.map(d => `<tr><td>${d.concepto}</td><td style="text-align:right;">$${Number(d.monto).toFixed(2)} MXN</td></tr>`).join('')
-    : `<tr><td colspan="2">Check-out liquidado sin cargos adicionales de cabina</td></tr>`;
-
-  const w = window.open('', '_blank');
-  w.document.write(`
-    <!DOCTYPE html>
-    <html lang="es">
-    <head>
-      <meta charset="UTF-8">
-      <title>Comprobante Check-out - ${r.folio}</title>
-      <style>
-        body { font-family: 'Helvetica Neue', Arial, sans-serif; padding: 36px; color: #111; }
-        .box { border: 2px solid #0f3f3a; border-radius: 10px; padding: 24px; max-width: 680px; margin: 0 auto; }
-        h2 { color: #0f3f3a; margin: 0 0 4px; text-align: center; }
-        .sub { text-align: center; color: #555; font-size: 13px; margin-bottom: 20px; border-bottom: 2px solid #b08a42; padding-bottom: 12px; }
-        .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; margin-bottom: 16px; }
-        .meta div strong { display: block; color: #555; font-size: 11px; text-transform: uppercase; }
-        table { width: 100%; border-collapse: collapse; margin: 14px 0; }
-        th, td { border: 1px solid #ccc; padding: 9px 12px; font-size: 13px; text-align: left; }
-        th { background: #f3ead6; }
-        .tot { font-size: 16px; font-weight: bold; text-align: right; margin-top: 14px; color: #0f3f3a; }
-      </style>
-    </head>
-    <body>
-      <div class="box">
-        <h2>Crucero Mouse </h2>
-        <div class="sub">Formato Oficial de Liquidación y Check-out<br>Folio Transacción Banco: ${r.folio}</div>
-        <div class="meta">
-          <div><strong>Pasajero Titular</strong>${r.pasajero}</div>
-          <div><strong>Cabina Asignada</strong>${r.cabina}</div>
-          <div><strong>Tarjeta Cargada</strong>•••• •••• •••• ${r.tarjetaTerminacion}</div>
-          <div><strong>Cuenta Destino</strong>${r.cuentaDestino}</div>
-          <div><strong>Estatus Banco</strong>${r.estadoBanco}</div>
-          <div><strong>Fecha y Hora</strong>${new Date(r.fecha).toLocaleString()}</div>
-        </div>
-        <table>
-          <thead><tr><th>Concepto</th><th style="text-align:right;">Importe</th></tr></thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-        <div class="tot">TOTAL COBRADO: $${Number(r.totalCobrado || 0).toFixed(2)} MXN</div>
-      </div>
-      <script>window.print();<\/script>
-    </body>
-    </html>
-  `);
-  w.document.close();
+  var r = ULTIMO_COMPROBANTE_CO;
+  var totalCo = Number(r.total || 0);
+  if (totalCo <= 0 && (!r.desglose || !r.desglose.length)) return toast("Sin consumos ni daños ($0.00 MXN): no se genera comprobante", "warn");
+  var now2 = new Date(r.fecha || Date.now());
+  var det2 = (r.desglose && r.desglose.length) ? r.desglose.map(function(x){ return x.concepto + " ($" + Number(x.monto).toFixed(2) + " MXN)"; }).join(" | ") : "Cargos liquidados";
+  var body2 = "<table><tr><th>(1) No. LIQUIDACIÓN</th><td>" + r.folio + "</td></tr><tr><th>(2) No. REGISTRO CHECK-IN</th><td>CHK-" + (r.checkInId || "-") + "</td></tr><tr><th>(3) FECHA Y HORA SALIDA</th><td>" + now2.toLocaleDateString("es-MX") + " &middot; " + now2.toLocaleTimeString("es-MX", {hour12:false}) + "</td></tr><tr><th>(4) PASAJERO TITULAR</th><td>" + r.pasajero + "</td></tr><tr><th>(5) No. CABINA LIBERADA</th><td>" + r.cabina + " &middot; Inspeccionada (Eq. 10)</td></tr><tr><th>(6) CONSUMOS / DAÑOS CABINA</th><td>" + det2 + "</td></tr><tr><th>(7) TOTAL LIQUIDADO (MXN)</th><td><strong>$" + totalCo.toFixed(2) + " MXN</strong></td></tr><tr><th>(8) MÉTODO Y CUENTA DESTINO</th><td>Tarjeta **** " + r.tarjetaTerminacion + " &rarr; " + r.cuentaDestino + "</td></tr><tr><th>(9) RECEPCIONISTA</th><td>Admin (Terminal Marítima)</td></tr><tr><th colspan=\"2\">(10) OBSERVACIONES DE SALIDA</th></tr><tr><td colspan=\"2\" style=\"height:48px\">Estatus Banco: " + r.estadoBanco + "</td></tr></table><div class=\"firma\">(11) FIRMA DEL PASAJERO</div>";
+  imprimirDocHTML("Comprobante Oficial de Check-Out (Consumos / Daños)", body2, "Comprobante_CheckOut_" + (r.numReservacion || r.folio));
 }
-
-async function ejecutarCheckoutReal() {
-  const checkInId = Number($("#co-checkin-id").value.trim());
-  const documentNumber = $("#co-doc").value.trim() || undefined;
-  const ctaDest = $("#co-ctadest").value.trim() || undefined;
-  const resDiv = $("#checkout-result");
-  const recCard = $("#checkout-receipt-card");
-  if (!checkInId) {
-    return toast("Ingresa el Check-In ID", "warn");
-  }
-  logTrace("ST08-ST12", `POST /api/check-in/checkout (${checkInId})`, "INFO");
-  resDiv.innerHTML = `<div class="note">Procesando liquidación con Banco...</div>`;
-  if (recCard) recCard.style.display = 'none';
-  try {
-    const res = await fetch('/api/check-in/checkout', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ checkInId, documentNumber, ctaDest })
-    });
-    const data = await res.json();
-    if (data.success) {
-      logTrace("ST08-ST12", `200 OK · ${data.data.message}`, data.data.fallbackMode ? "WARN" : "OK");
-      resDiv.innerHTML = `<div class="note ok"><strong>${data.data.message}</strong></div>`;
-      if (data.data.receipt && recCard) {
-        const r = data.data.receipt;
-        ULTIMO_COMPROBANTE_CO = r;
-        recCard.style.display = 'block';
-        $("#rec-folio").textContent = `Folio Banco: ${r.folio} · Estatus: ${r.estadoBanco}`;
-        $("#rec-grid").innerHTML = `<div class="ticket-item"><label>Pasajero</label><div>${r.pasajero}</div></div> <div class="ticket-item"><label>Cabina</label><div>${r.cabina}</div></div> <div class="ticket-item"><label>Tarjeta</label><div>•••• ${r.tarjetaTerminacion}</div></div> <div class="ticket-item"><label>Cuenta Destino</label><div>${r.cuentaDestino}</div></div>`;
-        const items = Array.isArray(r.desglose) ? r.desglose : [];
-        $("#rec-desglose").innerHTML = items.length > 0
-          ? items.map(d => `<div class="row sp" style="padding:4px 0; border-bottom:1px solid var(--line);"><span>${d.concepto}</span><b>$${Number(d.monto).toFixed(2)}</b></div>`).join('')
-          : `<div class="mut">Sin consumos ni daños adicionales registrados.</div>`;
-        $("#rec-total").textContent = `$${Number(r.totalCobrado || 0).toFixed(2)} MXN`;
-        $("#rec-fecha").textContent = `Emitido: ${new Date(r.fecha).toLocaleString()}`;
-      }
-      toast("Check-out completado", "ok");
-      consultarDetalleCuentaCheckout();
-      cargarHistorialCheckouts();
-    } else {
-      const errMsg = data.error?.message || "Error en Check-out";
-      logTrace("ST08-ST12", `Rechazo Banco: ${errMsg}`, "ERROR");
-      resDiv.innerHTML = `<div class="note err"><b>${errMsg}</b><br><small>La cuenta sigue abierta. Ingresa una nueva tarjeta y CVV arriba para reintentar el cobro.</small></div>`;
-      toast(errMsg, "err");
-      const inpCard = document.getElementById("co-doc");
-      const inpCvv = document.getElementById("co-cvv");
-      if (inpCvv) inpCvv.value = "";
-      if (inpCard) { inpCard.value = ""; inpCard.focus(); }
-    }
-  } catch {
-    logTrace("ST08-ST12", "Error de red en Check-out", "ERROR");
-    toast("Error de conexión con el servidor", "err");
-  }
-}
-
-async function ejecutarPagoBancoDirecto() {
-  const checkInId = Number($("#co-checkin-id").value.trim());
-  const nomCompleto = $("#pay-nom").value.trim() || undefined;
-  const ctaDest = $("#co-ctadest").value.trim() || undefined;
-  const documentNumber = $("#pay-card").value.trim() || $("#co-doc").value.trim() || undefined;
-  const cvv = $("#pay-cvv").value.trim() || undefined;
-  const amount = Number($("#pay-amount").value);
-  const resDiv = $("#pay-direct-result");
-  if (!checkInId || !amount) {
-    return toast("Ingresa el Check-In ID arriba y un monto válido", "warn");
-  }
-  logTrace("DATOS_TRANS", `POST /api/check-in/pay (checkInId: ${checkInId}, tit: ${nomCompleto || 'BD'}, ctaDest: ${ctaDest || 'AUTO'}, $${amount})`, "INFO");
-  try {
-    const res = await fetch('/api/check-in/pay', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ checkInId, nomCompleto, amount, documentNumber, ctaDest, cvv })
-    });
-    const data = await res.json();
-    if (data.success) {
-      const esFallback = data.data.fallbackMode;
-      logTrace("EDO_TRANS", `${data.data.edoTr || data.data.paymentStatus} · Folio: ${data.data.folio}`, esFallback ? "WARN" : "OK");
-      resDiv.innerHTML = `<div class="note ok"><strong>${data.data.message}</strong> · Folio: <code>${data.data.folio}</code></div>`;
-      toast(esFallback ? "Banco en contingencia (Pendiente)" : "Cobro aprobado por Banco", esFallback ? "warn" : "ok");
-      consultarDetalleCuentaCheckout();
-    } else {
-      logTrace("EDO_TRANS", `Error: ${data.error?.message || 'Rechazado'}`, "ERROR");
-      resDiv.innerHTML = `<div class="note err">❌ ${data.error?.message || 'Error al procesar pago'}</div>`;
-    }
-  } catch {
-    logTrace("EDO_TRANS", "Error de red al conectar con Banco", "ERROR");
-    toast("Error de conexión con el servidor", "err");
-  }
-}/* ================= EXPORTAR FORMATO FR011 ================= */
 function generarFR011() {
   if (!W || !currentCheckInId) return toast("Primero debes iniciar un Check-in válido", "warn");
   var now = new Date();
@@ -1675,7 +1525,7 @@ function generarFR011() {
     "<tr><th colspan=\"2\">(10) OBSERVACIONES</th></tr>" +
     "<tr><td colspan=\"2\" style=\"height:48px\">" + obs + "</td></tr></table>" +
     "<div class=\"firma\">(11) FIRMA DEL PASAJERO</div>";
-  imprimirDocHTML("F011 - Formato para Registro de Pasajero (Check-In)", body);
+  imprimirDocHTML("F011 - Formato para Registro de Pasajero (Check-In)", body, "F011_CheckIn_" + (W.id || ("CHK-" + currentCheckInId)));
 }
 
 
