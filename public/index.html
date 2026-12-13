@@ -1535,6 +1535,67 @@ async function consultarDetalleCuentaCheckout() {
   }
 }
 
+async function ejecutarCheckoutReal() {
+  const checkInId = Number($("#co-checkin-id")?.value.trim());
+  if (!checkInId) return toast("Selecciona o ingresa un Check-In ID primero", "warn");
+  const docEl = $("#co-doc");
+  const cvvEl = $("#co-cvv");
+  const ctaEl = $("#co-ctadest");
+  const documentNumber = (docEl?.value || "").trim();
+  const cvv = (cvvEl?.value || "123").trim() || "123";
+  const ctaDest = (ctaEl?.value || "").trim() || "CTA-0005";
+  const btn = document.querySelector('button[onclick="ejecutarCheckoutReal()"]');
+  const origTxt = btn ? btn.textContent : "Liquidar y Cerrar";
+  if (btn) { btn.disabled = true; btn.textContent = "Procesando salida..."; }
+  logTrace("ST08", "POST /api/check-in/checkout (checkInId: " + checkInId + ", ctaDest: " + ctaDest + ")", "INFO");
+  try {
+    const res = await fetch("/api/check-in/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ checkInId: checkInId, documentNumber: documentNumber || undefined, cvv: cvv, ctaDest: ctaDest })
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      const msg = json.error?.message || "Error al procesar Check-out";
+      logTrace("ST08", msg, "ERROR");
+      toast(msg, "err");
+      if (res.status === 402 || /saldo|fondos|rechaz/i.test(msg)) {
+        if (docEl) { docEl.value = ""; docEl.focus(); }
+        if (cvvEl) cvvEl.value = "";
+      }
+      return;
+    }
+    const data = json.data || {};
+    const rec = data.receipt || {};
+    const esPend = Boolean(data.pendingCharge || String(rec.folio || "").startsWith("PEND-"));
+    logTrace("ST08", "200 OK ? Check-out cerrado (Folio: " + (rec.folio || "SIN-CARGOS") + ", Total: $" + Number(rec.totalCobrado || 0).toFixed(2) + ")", esPend ? "WARN" : "OK");
+    toast(esPend ? "Check-out cerrado en contingencia (" + rec.folio + ")" : "Check-out liquidado y cabina enviada a Limpieza/Mantto", esPend ? "warn" : "ok");
+    await consultarDetalleCuentaCheckout();
+    if (typeof cargarReservacionesNeon === "function") await cargarReservacionesNeon();
+    if (typeof cargarHistorialCheckouts === "function") await cargarHistorialCheckouts();
+    if (typeof refrescarCabinasEnVivo === "function") await refrescarCabinasEnVivo();
+    if (Number(rec.totalCobrado || 0) > 0 && typeof imprimirDocHTML === "function") {
+      const filas = (rec.desglose || []).map(function(it) { return "<tr><th>" + it.concepto + "</th><td>$" + Number(it.monto || 0).toFixed(2) + " MXN</td></tr>"; }).join("") || "<tr><th>Total Liquidado</th><td>$" + Number(rec.totalCobrado || 0).toFixed(2) + " MXN</td></tr>";
+      const bodyPdf = "<table>" +
+        "<tr><th>(1) Folio Transacción</th><td>" + (rec.folio || "N/A") + "</td></tr>" +
+        "<tr><th>(2) Pasajero Titular</th><td>" + (rec.pasajero || "N/A") + "</td></tr>" +
+        "<tr><th>(3) Cabina (Estado Salida)</th><td>" + (rec.cabina || "N/A") + " (Limpieza / Mantto)</td></tr>" +
+        "<tr><th>(4) Cuenta Destino</th><td>" + (rec.cuentaDestino || "CTA-0005") + "</td></tr>" +
+        "<tr><th>(5) Tarjeta</th><td>**** **** **** " + (rec.tarjetaTerminacion || "----") + "</td></tr>" +
+        "<tr><th>(6) Estatus Cobro</th><td>" + (esPend ? "Pendiente por conciliar (Contingencia)" : "Aprobado") + "</td></tr>" +
+        filas +
+        "<tr><th>Total</th><td><b>$" + Number(rec.totalCobrado || 0).toFixed(2) + " MXN</b></td></tr>" +
+        "</table><div class=\"firma\">Firma de Conformidad ? Recepción</div>";
+      imprimirDocHTML("Comprobante Oficial de Check-Out", bodyPdf, "Comprobante_CheckOut_" + (ULTIMO_DETALLE_CUENTA?.num_reservacion || checkInId));
+    }
+  } catch (e) {
+    logTrace("ST08", "Error de red en Check-out", "ERROR");
+    toast("Error de conexión al liquidar Check-out", "err");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+  }
+}
+
 function exportarDetalleCuentaPDF() {
   if (!ULTIMO_DETALLE_CUENTA) return toast("Primero consulta un Check-In ID", "warn");
   const d = ULTIMO_DETALLE_CUENTA;
