@@ -1763,7 +1763,7 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
     ]);
 
     if (idCabina) {
-      await client.query(`UPDATE Cabina SET estado = 'Disponible' WHERE id_cabina = $1`, [idCabina]);
+      await client.query(`UPDATE Cabina SET estado = 'Mantto', estatus_operativo = 'Limpieza / Mantto', en_mantenimiento = true WHERE id_cabina = $1`, [idCabina]);
     }
 
     await client.query(`UPDATE Registro_checkin SET estado = 'Finalizado' WHERE id_registro = $1`, [idRegistro]);
