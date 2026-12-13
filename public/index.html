@@ -423,7 +423,7 @@ function actualizarMiniCabinas(lista){
   var arr = (Array.isArray(lista) && lista.length ? lista : (Array.isArray(CABS) && CABS.length ? CABS : ["101","102","103","104","105","106","107","108"].map(function(n){ return {num_cabina:n, estado:"Disponible"}; }))).slice().sort(function(a,b){return Number(a.num_cabina||a.num||a.numero||0)-Number(b.num_cabina||b.num||b.numero||0)}).slice(0,8);
   g.innerHTML = arr.map(function(c){
     var e = String(c.estado || "").toLowerCase();
-    var cls = e.indexOf("ocup") !== -1 ? "oc" : ((e.indexOf("mant") !== -1 || e.indexOf("limp") !== -1) ? "mnt" : "");
+    var cls = e.indexOf("ocup") !== -1 ? "oc" : (e.indexOf("limp") !== -1 ? "lmp" : (e.indexOf("mant") !== -1 ? "mnt" : ""));
     return "<span class=\"" + cls + "\" title=\"Cabina " + (c.num_cabina || c.num || c.numero || c.id_cabina) + ": " + (c.estado || "Disponible") + "\">" + (c.num_cabina || c.num || c.numero || c.id_cabina) + "</span>";
   }).join("");
 }
@@ -444,7 +444,7 @@ function extrasSidebar(){
     "<a class=\"nav-item sec\" href=\"https://render.com\" target=\"_blank\" rel=\"noopener\">Render &middot; Environment &#8599;</a>" +
     "<a class=\"nav-item sec\" href=\"https://neon.tech\" target=\"_blank\" rel=\"noopener\">Neon DB &middot; SQL Editor &#8599;</a>" +
   "</div></details>" +
-  "<div class=\"side-box\"><b>Cabinas (101-108)</b><div id=\"mini-cabs\" class=\"cab-mini\">" + cHtml + "</div><div style=\"margin-top:8px;font-size:11px;color:#cbd5e1;display:flex;gap:8px;flex-wrap:wrap;\"><span>? Libre</span><span style=\"color:#fca5a5;\">? Ocupada</span><span style=\"color:#fcd34d;\">? Limpieza/Mantto</span></div></div>";
+  "<div class=\"side-box\"><b>Cabinas (101-108)</b><div id=\"mini-cabs\" class=\"cab-mini\">" + cHtml + "</div><div style=\"margin-top:8px;font-size:11px;color:#cbd5e1;display:flex;gap:8px;flex-wrap:wrap;\"><span style=\"color:#6ee7b7;\">\u25cf Libre</span><span style=\"color:#93c5fd;\">\u25cf Ocupada</span><span style=\"color:#fcd34d;\">\u25cf Limpieza</span><span style=\"color:#fca5a5;\">\u25cf Mantto</span></div></div>";
 }
 function imprimirDocHTML(tit, body, fileName){
   var w = window.open("", "_blank"); if (!w) return;
