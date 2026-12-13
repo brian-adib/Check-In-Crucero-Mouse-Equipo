@@ -913,7 +913,7 @@ export const getCabins = async () => {
       const ocupada = ocupacion === 'OCUPADA';
       const reservada = ocupacion === 'RESERVADA' || ocupacion === 'APARTADA';
       const estadoNorm = enMant
-        ? (condicion === 'LIMPIEZA' ? 'Limpieza' : 'Mantenimiento')
+        ? (condicion.includes('LIMPIEZA') ? 'Limpieza' : 'Mantenimiento')
         : ocupada
         ? 'Ocupada'
         : reservada
