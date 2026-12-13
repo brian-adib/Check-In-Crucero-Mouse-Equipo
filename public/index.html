@@ -320,6 +320,13 @@ button[onclick*="toggleTrace"], #trace-fab, .trace-btn {
   .card{padding:14px!important}
   table{display:block;overflow-x:auto;white-space:nowrap}
 }
+.f011-box{background:#fff;color:#111;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;margin-top:14px}
+.f011-head{background:#0b3b60;color:#fff;padding:16px 20px;display:flex;justify-content:space-between;align-items:center}
+.f011-head h4{margin:0;font-size:15px;letter-spacing:.5px;text-transform:uppercase}
+.f011-head small{opacity:.85;font-size:11px}
+.f011-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.f011-tbl th,.f011-tbl td{border:1px solid #cbd5e1;padding:9px 12px;text-align:left}
+.f011-tbl th{background:#f1f5f9;color:#0b3b60;width:36%;font-weight:700}
 </style>
 </head>
 <body>
@@ -436,11 +443,9 @@ async function refrescarCabinasEnVivo(){
 function extrasSidebar(){
   var list = (Array.isArray(CABS) && CABS.length ? CABS : ["101","102","103","104","105","106","107","108"].map(function(n){ return {num_cabina:n, estado:"Disponible"}; })).slice().sort(function(a,b){return Number(a.num_cabina||a.num||a.numero||0)-Number(b.num_cabina||b.num||b.numero||0)}).slice(0,8);
   var cHtml = list.map(function(c){ var e = String(c.estado || "").toLowerCase(); var cls = e.indexOf("ocup") !== -1 ? "oc" : (e.indexOf("mant") !== -1 ? "mnt" : ""); return "<span class=\"" + cls + "\">" + (c.num_cabina || c.num || c.numero || c.id_cabina) + "</span>"; }).join("");
-  return "<details class=\"side-acc\" open><summary><span>Formatos y PDFs</span><span>&#9662;</span></summary><div class=\"acc-body\">" +
-    "<div class=\"nav-item sec\" data-v=\"doc-fr011\" onclick=\"abrirDocPlantilla('fr011')\">FR011 &middot; Embarque y Equipaje</div>" +
-    "<div class=\"nav-item sec\" data-v=\"doc-qr\" onclick=\"abrirDocPlantilla('qr')\">Pase de Abordar QR</div>" +
-    "<div class=\"nav-item sec\" data-v=\"doc-cargos\" onclick=\"abrirDocPlantilla('cargos')\">Estado Cuenta / Cargos y Da&#241;os</div>" +
-    "<div class=\"nav-item sec\" data-v=\"doc-checkout\" onclick=\"abrirDocPlantilla('checkout')\">Comprobante Final Check-Out</div>" +
+  return "<details class=\"side-acc\" open><summary><span>Formatos Oficiales</span><span>&#9662;</span></summary><div class=\"acc-body\">" +
+    "<div class=\"nav-item sec\" data-v=\"doc-fr011\" onclick=\"abrirDocPlantilla('fr011')\">F011 &middot; Registro Check-In</div>" +
+    "<div class=\"nav-item sec\" data-v=\"doc-checkout\" onclick=\"abrirDocPlantilla('checkout')\">Comprobante Check-Out</div>" +
   "</div></details>" +
   "<details class=\"side-acc\"><summary><span>Enlaces Directos</span><span>&#9662;</span></summary><div class=\"acc-body\">" +
     "<a class=\"nav-item sec\" href=\"/docs\" target=\"_blank\">API Docs (Swagger) &#8599;</a>" +
@@ -452,33 +457,26 @@ function extrasSidebar(){
 }
 function imprimirDocHTML(tit, body){
   var w = window.open("", "_blank"); if (!w) return;
-  w.document.write("<html><head><title>" + tit + "</title><style>body{font-family:Arial;padding:30px;color:#222}h2{text-align:center;color:#0f3f3a;margin:0}p.sub{text-align:center;border-bottom:2px solid #b08a42;padding-bottom:10px;margin-bottom:18px}table{width:100%;border-collapse:collapse;margin-bottom:16px}th,td{border:1px solid #ccc;padding:8px;text-align:left;font-size:13px}th{background:#f3ead6;width:34%}</style></head><body><h2>Crucero Mouse</h2><p class=\"sub\"><b>" + tit + "</b></p>" + body + "</body></html>");
+  w.document.write("<html><head><title>" + tit + " - Crucero Mouse</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#111}.hdr{background:#0b3b60;color:#fff;padding:16px 20px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center}.hdr h2{margin:0;font-size:16px;text-transform:uppercase}.hdr small{font-size:11px;opacity:.9}table{width:100%;border-collapse:collapse;margin-bottom:16px}th,td{border:1px solid #cbd5e1;padding:9px 11px;text-align:left;font-size:13px}th{background:#f1f5f9;color:#0b3b60;width:36%}.firma{margin-top:46px;text-align:center;border-top:1px solid #000;width:280px;margin-left:auto;margin-right:auto;padding-top:8px;font-size:12px}</style></head><body><div class=\"hdr\"><div><h2>Crucero Mouse</h2><small>" + tit + "</small></div><div><strong>F011 / RECEPCI&#211;N</strong></div></div>" + body + "</body></html>");
   w.document.close(); w.focus(); w.print();
 }
-function abrirDocPlantilla(tipo){ if (typeof toggleMobMenu === "function") toggleMobMenu(false);
+function abrirDocPlantilla(tipo){
   document.querySelectorAll(".nav-item").forEach(function(n){ n.classList.remove("active"); });
   var el = document.querySelector("[data-v=\"doc-" + tipo + "\"]"); if (el) el.classList.add("active");
   var em = (RESERVACIONES_CACHE || []).filter(function(r){ return r.id_checkin; });
   var docs = {
-    fr011: { tit: "Formato FR011 - Embarque y Equipaje", html: "<table><tr><th>(1) Registro</th><td>CHK-_______</td></tr><tr><th>(2) Reservaci&#243;n</th><td>RES-_______</td></tr><tr><th>(3) Emisi&#243;n</th><td>__/__/2026 &middot; __:__</td></tr><tr><th>(4) Pasajero Titular</th><td>__________________________</td></tr><tr><th>(5) Documento / ID</th><td>____________________</td></tr><tr><th>(6) Itinerario</th><td>Pac&#237;fico Mexicano &middot; Paquete: ________</td></tr><tr><th>(7) Cabina</th><td>______</td></tr><tr><th>(8) Tarjeta Banco</th><td>**** ____</td></tr><tr><th>(9) Equipaje</th><td>Piezas: ___ &middot; Da&#241;os: ______________</td></tr><tr><th>(10) Recepcionista</th><td>Admin (Terminal Mar&#237;tima)</td></tr></table><p style=\"margin-top:44px;text-align:center\">___________________________<br>(11) Firma del pasajero</p>" },
-    qr: { tit: "Pase Oficial de Abordar (QR)", html: "<div style=\"text-align:center;padding:16px;border:2px dashed #b08a42;border-radius:10px;margin-bottom:16px\"><div style=\"width:120px;height:120px;margin:0 auto 8px;border:2px solid #0f3f3a;line-height:120px;font-weight:bold;color:#0f3f3a\">[ C&#211;DIGO QR ]</div><b>FOLIO:</b> CHK-_______ &middot; <b>CABINA:</b> ___</div><table><tr><th>Pasajero</th><td>__________________________</td></tr><tr><th>Ruta</th><td>Pac&#237;fico Mexicano &middot; Puerta A</td></tr></table>" },
-    cargos: { tit: "Estado de Cuenta - Cargos y Da&#241;os", html: "<table><tr><th>Cuenta</th><td>CTA-_______</td><th>Check-In</th><td>CHK-_______</td></tr><tr><th>Pasajero</th><td>__________________________</td><th>Cabina</th><td>______</td></tr></table><table><tr><th>Concepto</th><th>Equipo</th><th>Monto</th></tr><tr><td>Upgrade de Cabina</td><td>Recepci&#243;n (Eq. 11)</td><td>$0.00 MXN</td></tr><tr><td>Consumos a Bordo</td><td>Servicios</td><td>$0.00 MXN</td></tr><tr><td>Reporte de Da&#241;os Cabina</td><td>Cabinas (Eq. 10)</td><td>$0.00 MXN</td></tr><tr><th colspan=\"2\">TOTAL LIQUIDABLE</th><th>$0.00 MXN</th></tr></table>" },
-    checkout: { tit: "Comprobante Final Check-Out", html: "<table><tr><th>Folio Liquidaci&#243;n</th><td>PAY-_______ / SIN-CARGOS</td></tr><tr><th>Check-In / Cabina</th><td>CHK-_______ &middot; Cabina ___ (Liberada)</td></tr><tr><th>Pasajero</th><td>__________________________</td></tr><tr><th>Pago</th><td>Tarjeta **** ____ &rarr; CTA-0005</td></tr><tr><th>Estado Cabina (Eq. 10)</th><td>Inspeccionada y Disponible</td></tr><tr><th>Total Cobrado</th><td><b>$0.00 MXN</b></td></tr></table>" }
+    fr011: { tit: "F011 - Formato para Registro de Pasajero (Check-In)", html: "<table class=\"f011-tbl\"><tr><th>(1) No. REGISTRO</th><td>CHK-_______</td></tr><tr><th>(2) No. RESERVACI&#211;N</th><td>RES-_______</td></tr><tr><th>(3) FECHA</th><td>DD/MM/AAAA</td></tr><tr><th>(4) HORA</th><td>HH:MM:SS</td></tr><tr><th>(5) PASAJERO</th><td>Nombre completo del titular</td></tr><tr><th>(6) DOCUMENTO</th><td>Pasaporte / INE</td></tr><tr><th>(7) No. CABINA</th><td>101&ndash;108 &middot; Categor&#237;a</td></tr><tr><th>(8) No. PIEZAS EQUIPAJE</th><td>N pieza(s) documentadas</td></tr><tr><th>(9) RECEPCIONISTA</th><td>Admin (Terminal Mar&#237;tima)</td></tr><tr><th colspan=\"2\">(10) OBSERVACIONES</th></tr><tr><td colspan=\"2\" style=\"height:48px\">Estado de equipaje / Notas de abordaje</td></tr></table><div style=\"margin-top:44px;text-align:center\"><div style=\"border-top:1px solid #111;width:260px;margin:0 auto 6px\"></div><strong style=\"font-size:12px\">(11) FIRMA DEL PASAJERO</strong></div>" },
+    checkout: { tit: "Formato Oficial de Check-Out (Liquidaci&#243;n por Consumos / Da&#241;os)", html: "<table class=\"f011-tbl\"><tr><th>(1) No. LIQUIDACI&#211;N</th><td>PAY-_______</td></tr><tr><th>(2) No. REGISTRO CHECK-IN</th><td>CHK-_______</td></tr><tr><th>(3) FECHA Y HORA SALIDA</th><td>DD/MM/AAAA &middot; HH:MM:SS</td></tr><tr><th>(4) PASAJERO TITULAR</th><td>Nombre completo del titular</td></tr><tr><th>(5) No. CABINA LIBERADA</th><td>101&ndash;108 &middot; Inspeccionada (Eq. 10)</td></tr><tr><th>(6) DESGLOSE CONSUMOS / DA&#209;OS</th><td>Detalle de cargos a bordo, upgrade o da&#241;os en cabina</td></tr><tr><th>(7) TOTAL LIQUIDADO (MXN)</th><td><strong>$0.00 MXN</strong> (Solo se emite cuando Total &gt; $0.00)</td></tr><tr><th>(8) M&#201;TODO Y CUENTA DESTINO</th><td>Tarjeta **** ____ &rarr; CTA-0005</td></tr><tr><th>(9) RECEPCIONISTA</th><td>Admin (Terminal Mar&#237;tima)</td></tr><tr><th colspan=\"2\">(10) OBSERVACIONES DE CABINA</th></tr><tr><td colspan=\"2\" style=\"height:48px\">Reporte de inspecci&#243;n de salida / Conformidad de cargos</td></tr></table><div style=\"margin-top:44px;text-align:center\"><div style=\"border-top:1px solid #111;width:260px;margin:0 auto 6px\"></div><strong style=\"font-size:12px\">(11) FIRMA DEL PASAJERO</strong></div>" }
   };
   var d = docs[tipo]; $("#page-title").textContent = d.tit;
+  var notaRule = tipo === "checkout" ? "<p class=\"mut\" style=\"margin-top:6px\"><strong>Regla operativa:</strong> En Check-Out solo se emite comprobante cuando hubo cargos por consumos a bordo, upgrade o da&#241;os en la cabina (Total &gt; $0.00 MXN).</p>" : "";
   var rows = em.map(function(r){
-    var b = tipo === "fr011" ? "<button class=\"btn ghost sm\" onclick=\"descargarFR011DesdeTabla(" + r.id_checkin + ")\">PDF FR011</button>" : (tipo === "qr" ? "<button class=\"btn ghost sm\" onclick=\"abrirPaseRapido(" + r.id_checkin + ")\">Ver QR</button>" : "<button class=\"btn ghost sm\" onclick=\"imprimirComprobanteCheckout(" + r.id_checkin + ")\">Comprobante</button>");
+    var b = tipo === "fr011" ? "<button class=\"btn ghost sm\" onclick=\"descargarFR011DesdeTabla(" + r.id_checkin + ")\">Imprimir F011</button>" : "<button class=\"btn ghost sm\" onclick=\"imprimirComprobanteCheckout(" + r.id_checkin + ")\">Verificar / Comprobante</button>";
     return "<tr><td><b>CHK-" + r.id_checkin + "</b></td><td>" + r.num_reservacion + "</td><td>" + r.nombre_completo + "</td><td>" + (r.num_cabina || "-") + "</td><td>" + b + "</td></tr>";
   }).join("");
-  var hist = em.length ? "<div class=\"card\"><h3>Registros Emitidos (" + em.length + ")</h3><table><tr><th>Folio</th><th>Reserva</th><th>Pasajero</th><th>Cabina</th><th>Documento</th></tr>" + rows + "</table></div>" : "";
-  $("#view").innerHTML = hist + "<div class=\"card\"><div class=\"row\" style=\"justify-content:space-between\"><div><h3>Plantilla: " + d.tit + "</h3><p class=\"mut\">Vista previa lista para imprimir o guardar como PDF:</p></div><button class=\"btn\" id=\"btn-imp-doc\">Imprimir / PDF</button></div><div style=\"margin-top:14px;padding:18px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#222\"><h4 style=\"text-align:center;color:#0f3f3a;margin:0 0 12px\">Crucero Mouse &mdash; " + d.tit + "</h4>" + d.html + "</div></div>";
+  var hist = em.length ? "<div class=\"card\"><h3>Registros en Sistema (" + em.length + ")</h3>" + notaRule + "<table><thead><tr><th>Folio</th><th>Reserva</th><th>Pasajero</th><th>Cabina</th><th>Documento</th></tr></thead><tbody>" + rows + "</tbody></table></div>" : "";
+  $("#view").innerHTML = hist + "<div class=\"card\"><div class=\"row\" style=\"justify-content:space-between;align-items:center\"><div><h3>Plantilla Oficial: " + d.tit + "</h3>" + notaRule + "</div><button class=\"btn\" id=\"btn-imp-doc\">Imprimir / Guardar PDF</button></div><div class=\"f011-box\"><div class=\"f011-head\"><div><h4>Crucero Mouse</h4><small>" + d.tit + "</small></div><strong>RECEPCI&#211;N</strong></div><div style=\"padding:16px\">" + d.html + "</div></div></div>";
   document.getElementById("btn-imp-doc").onclick = function(){ imprimirDocHTML(d.tit, d.html); };
-}
-function toggleMobMenu(force){
-  var sb = document.querySelector(".sidebar"), ov = document.getElementById("mob-overlay");
-  if (!sb || !ov) return;
-  var open = typeof force === "boolean" ? force : !sb.classList.contains("open");
-  sb.classList.toggle("open", open); ov.classList.toggle("open", open);
 }
 function cambiarRol(rol) {
   rolActual = rol;
@@ -621,6 +619,7 @@ async function imprimirComprobanteCheckout(checkInId) {
     const d = json.data;
     const pagados = d.cargosPagados || [];
     const total = pagados.reduce((s, c) => s + Number(c.monto || 0), 0);
+    if (total <= 0) return toast('Sin cargos ni da?os ($0.00 MXN): no se requiere comprobante de Check-Out', 'warn');
     const folio = pagados[0]?.folio_confirmacion || 'SIN-CARGOS';
     const itemsHtml = pagados.length ? pagados.map(c => `<li>${c.descripcion}: <b>${Number(c.monto).toFixed(2)} MXN</b></li>`).join('') : '<li>Sin cargos adicionales ($0.00 MXN)</li>';
     const win = window.open('', '_blank', 'width=520,height=620');
@@ -1658,91 +1657,31 @@ async function ejecutarPagoBancoDirecto() {
   }
 }/* ================= EXPORTAR FORMATO FR011 ================= */
 function generarFR011() {
-  if (!W || !currentCheckInId) {
-    return toast("Primero debes iniciar un Check-in válido", "warn");
-  }
-
-  const piezasDetalleHtml = Array.isArray(W.piezas) && W.piezas.length > 0
-    ? W.piezas.map((p, i) => `<li><strong>Pieza #${i + 1} [${p.tipo}]:</strong> ${p.descripcion}</li>`).join('')
-    : '<li>Sin piezas documentadas</li>';
-  const cabinaDesc = W.cab ? `${W.cab.num || W.cab.id}${W.cab.cat ? ' · ' + W.cab.cat : ''}` : 'PENDIENTE';
-  const obsTexto = W.upgradeInfo || 'Sin cargos adicionales al momento del registro';
-
-  const ventana = window.open('', '_blank');
-  ventana.document.write(`
-    <html>
-    <head>
-      <title>Formato FR011 - Crucero Mouse</title>
-      <style>
-        body { font-family: 'Helvetica Neue', Arial, sans-serif; padding: 36px; color: #333; }
-        h2 { text-align: center; text-transform: uppercase; color: #0f3f3a; margin-bottom: 4px; }
-        .header { text-align: center; margin-bottom: 24px; border-bottom: 2px solid #b08a42; padding-bottom: 16px; }
-        .table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
-        .table th, .table td { border: 1px solid #ccc; padding: 10px 12px; text-align: left; font-size: 13px; }
-        .table th { background: #f3ead6; width: 32%; color: #0c1f1d; }
-        ul { margin: 4px 0; padding-left: 18px; }
-        .firma { margin-top: 50px; text-align: center; border-top: 1px solid #000; width: 300px; margin-left: auto; margin-right: auto; padding-top: 10px; font-size: 13px; }
-      </style>
-    </head>
-    <body>
-      <div class="header">
-        <h2>Crucero Mouse </h2>
-        <p><strong>Formato FR011 - Registro Oficial de Embarque y Equipaje</strong></p>
-      </div>
-      <table class="table">
-        <tr><th>(1) No. de registro</th><td>CHK-${currentCheckInId}</td></tr>
-        <tr><th>(2) No. de reservación / Grupo</th><td>${W.id} (${W.checkInIds.length} pasajero(s))</td></tr>
-        <tr><th>(3) Fecha y Hora de emisión</th><td>${new Date().toLocaleDateString()} · ${new Date().toLocaleTimeString()}</td></tr>
-        <tr><th>(4) Pasajero Titular</th><td>${W.nombre} (ID Cliente: ${W.idCliente})</td></tr>
-        <tr><th>(5) Documento / Identificación</th><td>${W.documento}</td></tr>
-        <tr><th>(6) Itinerario y Paquete</th><td>${W.viaje} · Puerto: ${W.puerto} · Paquete: ${W.paquete} (${W.salida} al ${W.regreso})</td></tr>
-        <tr><th>(7) Cabina Asignada</th><td>${cabinaDesc}</td></tr>
-        <tr><th>(8) Tarjeta Asociada (Banco)</th><td>${W.tarjeta}</td></tr>
-        <tr><th>(9) Desglose de Equipaje (${W.piezas.length} pz · sin kilos)</th><td><ul>${piezasDetalleHtml}</ul></td></tr>
-        <tr><th>(10) Recepcionista / Observaciones</th><td>Admin (Terminal Marítima) · ${obsTexto}</td></tr>
-      </table>
-      <div class="firma">(11) Firma del pasajero</div>
-      <script>window.print();<\/script>
-    </body>
-    </html>
-  `);
-  ventana.document.close();
+  if (!W || !currentCheckInId) return toast("Primero debes iniciar un Check-in v?lido", "warn");
+  var now = new Date();
+  var fechaStr = now.toLocaleDateString("es-MX", { day: "2-digit", month: "2-digit", year: "numeric" });
+  var horaStr = now.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  var piezasTxt = Array.isArray(W.piezas) && W.piezas.length ? W.piezas.length + " pieza(s) ? " + W.piezas.map(function(p, i){ return "#" + (i+1) + " [" + p.tipo + "] " + p.descripcion; }).join("; ") : "0 pieza(s)";
+  var cabinaDesc = W.cab ? (W.cab.num || W.cab.id) + (W.cab.cat ? " ? " + W.cab.cat : "") : "PENDIENTE";
+  var obsTexto = (W.upgradeInfo ? W.upgradeInfo + " ? " : "") + "Viaje: " + (W.viaje || "Pac?fico Mexicano") + " ? Tarjeta: " + (W.tarjeta || "N/A");
+  var v = window.open("", "_blank"); if (!v) return;
+  v.document.write("<html><head><title>F011 - Registro de Pasajero</title><style>body{font-family:Arial,sans-serif;padding:34px;color:#111}.top{border:1px solid #cbd5e1;padding:14px;text-align:center;margin-bottom:14px}.top h2{margin:4px 0;color:#0b3b60;font-size:17px;text-transform:uppercase}.sub{background:#0b3b60;color:#fff;padding:8px 12px;font-weight:bold;font-size:13px;text-align:center;margin-bottom:16px}table{width:100%;border-collapse:collapse}td{border:1px solid #cbd5e1;padding:9px 12px;font-size:13px}.lbl{width:34%;font-weight:bold;color:#0b3b60;background:#f8fafc}.obs{height:64px;vertical-align:top}.firma{margin-top:54px;text-align:center}.linea{border-top:1px solid #111;width:260px;margin:0 auto 6px}</style></head><body>" +
+    "<div class=\"top\"><h2>CRUCERO MOUSE ? TERMINAL MAR?TIMA</h2><small>F011 ? FORMATO PARA REGISTRO DE PASAJERO (CHECK-IN DE CRUCERO)</small></div>" +
+    "<div class=\"sub\">DATOS DE EMBARQUE Y EQUIPAJE DOCUMENTADO</div>" +
+    "<table>" +
+    "<tr><td class=\"lbl\">No. REGISTRO</td><td>(1) CHK-" + currentCheckInId + "</td></tr>" +
+    "<tr><td class=\"lbl\">No. RESERVACI?N</td><td>(2) " + (W.id || "") + " (" + (W.checkInIds ? W.checkInIds.length : 1) + " pasajero(s))</td></tr>" +
+    "<tr><td class=\"lbl\">FECHA</td><td>(3) " + fechaStr + "</td></tr>" +
+    "<tr><td class=\"lbl\">HORA</td><td>(4) " + horaStr + "</td></tr>" +
+    "<tr><td class=\"lbl\">PASAJERO</td><td>(5) " + (W.nombre || "") + " (ID: " + (W.idCliente || "") + ")</td></tr>" +
+    "<tr><td class=\"lbl\">DOCUMENTO</td><td>(6) " + (W.documento || "Identificaci?n Oficial") + "</td></tr>" +
+    "<tr><td class=\"lbl\">No. CABINA</td><td>(7) " + cabinaDesc + "</td></tr>" +
+    "<tr><td class=\"lbl\">No. PIEZAS EQUIPAJE</td><td>(8) " + piezasTxt + "</td></tr>" +
+    "<tr><td class=\"lbl\">RECEPCIONISTA</td><td>(9) Admin (Terminal Mar?tima)</td></tr>" +
+    "<tr><td class=\"lbl\">OBSERVACIONES</td><td class=\"obs\">(10) " + obsTexto + "</td></tr>" +
+    "</table><div class=\"firma\"><div class=\"linea\"></div><strong>FIRMA DEL PASAJERO</strong><br><small>(11)</small></div></body></html>");
+  v.document.close(); v.focus(); v.print();
 }
-
-
-function limpiarLogPanel() {
-  const log = $("#mock-log");
-  if (log) log.innerHTML = '';
-}
-
-async function verificarSemaforoVecinos() {
-  const cont = document.getElementById('semaforo-vecinos');
-  if (!cont) return;
-  try {
-    const res = await fetch('/api/check-in/integrations-status');
-    const json = await res.json();
-    if (!json.success) return;
-    const svcs = Object.values(json.data.services || {});
-    cont.innerHTML = svcs.map(s => {
-      const color = s.online ? '#16a34a' : '#f59e0b';
-      const bg = s.online ? '#dcfce7' : '#fef3c7';
-      const border = s.online ? '#86efac' : '#fde68a';
-      const label = s.name.split(' ')[0];
-      return `<div class="stat-pill" style="background:${bg}; border:2px solid ${border};" title="${s.name}: ${s.status} (${s.url || 'sin URL'})"><span style="color:${color}; font-size:22px; line-height:1;">●</span> ${label}</div>`;
-    }).join('');
-  } catch {
-    cont.innerHTML = `<div class="stat-pill" style="background:#fef3c7; border:2px solid #fde68a;"><span style="color:#f59e0b; font-size:22px; line-height:1;">●</span> Red sin verificar</div>`;
-  }
-}
-
-
-/* ================= INIT ================= */
-cambiarRol('recepcion');
-verificarSemaforoVecinos();
-setInterval(() => {
-  const clockEl = $("#clock");
-  if (clockEl) clockEl.textContent = new Date().toTimeString().slice(0, 8);
-}, 1000);
 </script>
 
 <script>
