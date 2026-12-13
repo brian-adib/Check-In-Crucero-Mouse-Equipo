@@ -600,8 +600,9 @@ async function abrirPaseRapido(checkInId) {
 }
 function descargarFR011DesdeTabla(checkInId) {
   const r = (RESERVACIONES_CACHE || []).find(x => Number(x.id_checkin) === Number(checkInId));
-  if (!r) return toast('Reserva no encontrada', 'warn');
-  W = { id: r.num_reservacion, nombre: r.nombre_completo, idCliente: r.id_cliente_externo || r.id_pasajero, viaje: r.nombre_viaje || 'Crucero', puerto: r.puerto_salida || 'Puerto', salida: String(r.fecha_embarque || '').slice(0,10), paquete: r.paquete || 'Estándar', tarjeta: r.ultimos4_tarj ? '**** ' + r.ultimos4_tarj : 'N/A', cab: r.num_cabina ? { num: r.num_cabina, cat: r.categoria_tipo } : null, checkInIds: [checkInId], piezas: [] };
+  if (!r) return toast("Reserva no encontrada", "warn");
+  const pz = Array.isArray(r.detalle_piezas) ? r.detalle_piezas : [];
+  W = { id: r.num_reservacion, nombre: r.nombre_completo, idCliente: r.id_cliente_externo || r.id_pasajero, documento: r.identificacion || "N/A", viaje: r.nombre_viaje || "Crucero", puerto: r.puerto_salida || "Puerto", salida: String(r.fecha_embarque || "").slice(0,10), paquete: r.paquete || "Estándar", tarjeta: r.ultimos4_tarj ? "**** " + r.ultimos4_tarj : "N/A", cab: r.num_cabina ? { num: r.num_cabina, cat: r.categoria_tipo } : null, checkInIds: [checkInId], piezas: pz };
   currentCheckInId = checkInId;
   generarFR011();
 }
