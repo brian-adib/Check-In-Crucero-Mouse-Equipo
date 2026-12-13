@@ -16,7 +16,8 @@ import {
   listCabins,
   integrationsStatus,
   qr,
-  boardingPass
+  boardingPass,
+  deleteReservation
 } from '../controllers/checkin.controller.js';
 
 
