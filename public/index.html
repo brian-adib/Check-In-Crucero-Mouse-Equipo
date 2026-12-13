@@ -1599,7 +1599,7 @@ async function ejecutarCheckoutReal() {
     logTrace("ST08", "Error de red en Check-out", "ERROR");
     toast("Error de conexión al liquidar Check-out", "err");
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+    if (btn && btn.textContent !== "Check-out ya Finalizado") { btn.disabled = false; btn.textContent = origTxt; }
   }
 }
 
