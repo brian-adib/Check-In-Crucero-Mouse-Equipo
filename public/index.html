@@ -1071,16 +1071,19 @@ async function asignarCabinaReal() {
 
 function sincronizarPiezasDesdeDOM() {
   if (!W || !Array.isArray(W.piezas)) return;
-  W.piezas = W.piezas.map((pz, idx) => ({
-    tipo: $(`#eq-tipo-${idx}`)?.value || pz.tipo || 'Documentada',
-    descripcion: ($(`#eq-desc-${idx}`)?.value ?? pz.descripcion ?? `Maleta ${idx + 1}`).replace(/^\[[^\]]+\]\s*/, ''),
-    dano: $(`#eq-dano-${idx}`)?.value ?? pz.dano ?? ''
-  }));
+  W.piezas = W.piezas.map((pz, idx) => {
+    const tipo = $(`#eq-tipo-${idx}`)?.value ?? pz.tipo ?? 'Documentada';
+    return {
+      tipo,
+      descripcion: `Pieza #${idx + 1} (${tipo})`,
+      dano: $(`#eq-dano-${idx}`)?.value ?? pz.dano ?? ''
+    };
+  });
 }
 
 function agregarPiezaEquipaje() {
   sincronizarPiezasDesdeDOM();
-  W.piezas.push({ tipo: 'Documentada', descripcion: `Maleta ${W.piezas.length + 1}`, dano: '' });
+  W.piezas.push({ tipo: 'Documentada', descripcion: `Pieza #${W.piezas.length + 1} (Documentada)`, dano: '' });
   renderWizard();
 }
 
@@ -1097,19 +1100,44 @@ function renderDetalleMaletas() {
     cont.innerHTML = `<div class="note">Sin equipaje registrado. Presiona <b>"+ Agregar Pieza"</b> si el pasajero lleva maletas.</div>`;
     return;
   }
+  const tiposEquipaje = [
+    ['Documentada', 'Maleta Documentada'],
+    ['Mano', 'Equipaje de Mano'],
+    ['Mochila', 'Mochila / Bolso'],
+    ['Portatrajes', 'Portatrajes'],
+    ['Caja', 'Caja / Paquete'],
+    ['Carriola', 'Carriola / Beb\u00e9'],
+    ['Deportivo', 'Equipo Deportivo / Musical'],
+    ['Mascota', 'Transportadora Mascota']
+  ];
+  const opcionesDano = [
+    ['', 'Sin da\u00f1o visible'],
+    ['Rueda rota o faltante', 'Rueda rota o faltante'],
+    ['Asa o jaladera da\u00f1ada', 'Asa o jaladera da\u00f1ada'],
+    ['Cierre / cremallera rota', 'Cierre / cremallera rota'],
+    ['Carcasa golpeada / abollada', 'Carcasa golpeada / abollada'],
+    ['Tela rasgada o h\u00fameda', 'Tela rasgada o h\u00fameda'],
+    ['Candado / seguro violado', 'Candado / seguro violado']
+  ];
+
   cont.innerHTML = W.piezas.map((pz, idx) => {
-    const descLimpia = String(pz.descripcion || '').replace(/^\[[^\]]+\]\s*/, '');
+    const optsTipo = tiposEquipaje.map(([val, lbl]) =>
+      `<option value="${val}" ${pz.tipo === val ? 'selected' : ''}>${lbl}</option>`
+    ).join('');
+    const optsDano = opcionesDano.map(([val, lbl]) =>
+      `<option value="${val}" ${(pz.dano || '') === val ? 'selected' : ''}>${lbl}</option>`
+    ).join('');
+    const borderDano = pz.dano ? 'border-color:#f59e0b; background:#fffbeb;' : '';
+
     return `
     <div class="row" style="gap:8px; margin-bottom:10px; align-items:center; flex-wrap:wrap;">
       <span class="tag">#${idx + 1}</span>
-      <select id="eq-tipo-${idx}" style="max-width:185px;" onchange="sincronizarPiezasDesdeDOM()">
-        <option value="Documentada" ${pz.tipo === 'Documentada' ? 'selected' : ''}>Maleta Documentada</option>
-        <option value="Mano" ${pz.tipo === 'Mano' ? 'selected' : ''}>Equipaje de Mano</option>
-        <option value="Portatrajes" ${pz.tipo === 'Portatrajes' ? 'selected' : ''}>Portatrajes</option>
-        <option value="Especial" ${pz.tipo === 'Especial' ? 'selected' : ''}>Especial / Deportivo</option>
+      <select id="eq-tipo-${idx}" style="flex:1; min-width:200px;" onchange="sincronizarPiezasDesdeDOM()">
+        ${optsTipo}
       </select>
-      <input id="eq-desc-${idx}" style="flex:1; min-width:180px;" placeholder="Descripci\u00f3n (ej. Maleta grande azul)" value="${descLimpia}" oninput="sincronizarPiezasDesdeDOM()">
-      <input id="eq-dano-${idx}" style="max-width:210px;" placeholder="Da\u00f1o visible (opcional)" value="${pz.dano || ''}" oninput="sincronizarPiezasDesdeDOM()">
+      <select id="eq-dano-${idx}" style="flex:1; min-width:210px; ${borderDano}" onchange="sincronizarPiezasDesdeDOM(); renderDetalleMaletas();">
+        ${optsDano}
+      </select>
       <button class="btn ghost sm" type="button" onclick="quitarPiezaEquipaje(${idx})">Quitar</button>
     </div>`;
   }).join('');
@@ -1119,7 +1147,7 @@ async function enviarEquipaje() {
   sincronizarPiezasDesdeDOM();
   const pieces = W.piezas.map((p, i) => ({
     tipo: p.tipo || 'Documentada',
-    descripcion: (p.descripcion || `Maleta ${i + 1}`).replace(/^\[[^\]]+\]\s*/, '').trim(),
+    descripcion: `Pieza #${i + 1} (${p.tipo || 'Documentada'})`,
     dano: (p.dano || '').trim()
   }));
 
@@ -1134,7 +1162,7 @@ async function enviarEquipaje() {
 
     const data = await res.json();
     if (data.success) {
-      logTrace("ST07", `200 OK · Equipaje registrado (${pieces.length} pz · Estado: ${data.data.luggagePayload?.estado || 'Recibido'})`, "OK");
+      logTrace("ST07", `200 OK ? Equipaje registrado (${pieces.length} pz ? Estado: ${data.data.luggagePayload?.estado || 'Recibido'})`, "OK");
       const lugStatus = data.data.luggageSync?.status || 'SKIPPED_NO_URL';
       logTrace("CHK-EQP", `Payload Equipaje E9 (${lugStatus}): ${JSON.stringify(data.data.luggagePayload)}`, lugStatus === 'DELIVERED' ? 'OK' : 'WARN');
       W.step = 4;
