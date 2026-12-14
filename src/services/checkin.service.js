@@ -972,7 +972,13 @@ export const getCabins = async () => {
     const locLimpieza = locEstado.toLowerCase() === 'limpieza';
     const locMantto = locEstado.toLowerCase().includes('mant');
 
-    if (loc && (locOcupada || locLimpieza || locMantto)) {
+    const extOcupada = String(ext?.ocupacion || '').toUpperCase() === 'OCUPADA';
+    const extCond = String(ext?.condicion || '').toUpperCase();
+    const extLista = Boolean(ext) && !extOcupada && extCond === 'LISTA';
+
+    if (loc && (locLimpieza || locMantto) && extLista) {
+      pool.query(`UPDATE Cabina SET estado = 'Disponible', estatus_operativo = 'LIBRE \u00b7 LISTA', en_mantenimiento = false WHERE num_cabina = $1`, [b.num]).catch(() => {});
+    } else if (loc && (locOcupada || ((locLimpieza || locMantto) && !ext))) {
       const ocupacion = locOcupada ? 'OCUPADA' : 'LIBRE';
       const condicion = locLimpieza ? 'LIMPIEZA' : locMantto ? 'MANTENIMIENTO' : 'LISTA';
       return {
