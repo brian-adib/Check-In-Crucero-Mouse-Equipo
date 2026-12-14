@@ -458,39 +458,7 @@ function imprimirDocHTML(tit, body, fileName){
   var w = window.open("", "_blank"); if (!w) return;
   var fn = fileName || tit.replace(/[^a-zA-Z0-9_-]+/g, "_");
   var css = "*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}body{font-family:Arial,sans-serif;padding:28px;color:#111}.hdr{background:#0b3b60!important;color:#fff!important;padding:16px 20px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center}.hdr h2{margin:0;font-size:16px;text-transform:uppercase}.hdr small{font-size:12px;opacity:.92}table{width:100%;border-collapse:collapse;margin-bottom:16px}th,td{border:1px solid #cbd5e1;padding:9px 11px;text-align:left;font-size:13px}th{background:#f1f5f9!important;color:#0b3b60!important;width:36%}.firma{margin-top:44px;text-align:center;border-top:1px solid #111;width:270px;margin-left:auto;margin-right:auto;padding-top:8px;font-size:12px;font-weight:bold}";
-  w.document.write("<html><head><title>" + fn + "</title><style>" + css + "</style></head><body><div class=\"hdr\"><div><h2>Crucero Mouse</h2><small>" + tit + "</small></div><strong>RECEPCI&#211;N</strong></div>" + body + "
-<script>
-(function(){
-  const _origToast = window.toast;
-  function _explain(raw, type) {
-    const txt = String(raw || '').trim();
-    if (type !== 'err' && type !== 'warn') return { t: '', b: txt };
-    const det = txt.replace(/^Error de Banco:\s*/i, '').replace(/^Servicio externo \(\d+\):\s*/i, '').replace(/^Servicio externo respondi\u00f3 con error \d+\.?\s*/i, '').trim();
-    if (/402|saldo|fondos|declined|rechazad|err_payment_pending/i.test(txt)) return { t: 'Pago rechazado por Banco', b: (det && det !== '402' ? det + '. ' : '') + 'Verifica datos o intenta con otra tarjeta y CVV.' };
-    if (/409|cabina.*(ocupada|disponible|mantenimiento|limpieza)|err_cabin_full/i.test(txt)) return { t: 'Cabina no disponible', b: (det && det !== '409' ? det + '. ' : '') + 'Elige otra cabina en verde (Disponible).' };
-    if (/already_checked_out|check-?out ya finalizado/i.test(txt)) return { t: 'Check-out ya registrado', b: 'Esta cuenta ya fue liquidada y cerrada previamente.' };
-    if (/404|no encontrada|not found|err_reservation_not_found/i.test(txt)) return { t: 'Registro no encontrado', b: (det && det !== '404' ? det + '. ' : '') + 'Verifica que el folio de reservaci\u00f3n sea correcto.' };
-    if (/422|menor|edad|adulto|err_age_requirement/i.test(txt)) return { t: 'Validaci\u00f3n de pasajeros', b: det || 'Debe haber al menos un adulto titular mayor de 18 a\u00f1os.' };
-    if (/400|validaci|required|faltan|inv[a\u00e1]lid|err_validation/i.test(txt)) return { t: 'Datos incompletos o inv\u00e1lidos', b: det || 'Revisa los campos obligatorios antes de continuar.' };
-    if (/401|unauthorized|no autorizado/i.test(txt)) return { t: 'Sin autorizaci\u00f3n externa', b: 'El servicio vecino rechaz\u00f3 la credencial; se usar\u00e1 respaldo local.' };
-    if (/500|502|503|504|timeout|abort|red|conexi|failed to fetch/i.test(txt)) return { t: 'Fallo de comunicaci\u00f3n', b: 'Sin respuesta a tiempo del servidor o servicio vecino. Reintenta en unos segundos.' };
-    return { t: type === 'err' ? 'No se pudo completar' : 'Atenci\u00f3n', b: det || txt };
-  }
-  window.toast = function(msg, type = 'ok') {
-    const el = document.getElementById('toast');
-    if (!el && typeof _origToast === 'function') return _origToast(msg, type);
-    const info = _explain(msg, type);
-    el.style.maxWidth = '420px';
-    el.style.lineHeight = '1.45';
-    el.style.padding = '13px 16px';
-    el.innerHTML = info.t ? '<div style="font-weight:700;font-size:13px;margin-bottom:2px;">' + info.t + '</div><div style="font-weight:400;font-size:12px;opacity:.95;">' + info.b + '</div>' : info.b;
-    el.className = 'toast show ' + type;
-    clearTimeout(el._timer);
-    el._timer = setTimeout(() => { el.className = 'toast'; }, type === 'err' ? 6500 : type === 'warn' ? 4800 : 3200);
-  };
-})();
-</script>
-</body></html>");
+  w.document.write("<html><head><title>" + fn + "</title><style>" + css + "</style></head><body><div class=\"hdr\"><div><h2>Crucero Mouse</h2><small>" + tit + "</small></div><strong>RECEPCI&#211;N</strong></div>" + body + "</body></html>");
   w.document.close(); w.focus(); w.print();
 }
 function abrirDocPlantilla(tipo){
@@ -1944,5 +1912,37 @@ setInterval(() => {
     </div>
   </div>
 </div>
+
+<script>
+(function(){
+  const _origToast = window.toast;
+  function _explain(raw, type) {
+    const txt = String(raw || '').trim();
+    if (type !== 'err' && type !== 'warn') return { t: '', b: txt };
+    const det = txt.replace(/^Error de Banco:\s*/i, '').replace(/^Servicio externo \(\d+\):\s*/i, '').replace(/^Servicio externo respondi\u00f3 con error \d+\.?\s*/i, '').trim();
+    if (/402|saldo|fondos|declined|rechazad|err_payment_pending/i.test(txt)) return { t: 'Pago rechazado por Banco', b: (det && det !== '402' ? det + '. ' : '') + 'Verifica datos o intenta con otra tarjeta y CVV.' };
+    if (/409|cabina.*(ocupada|disponible|mantenimiento|limpieza)|err_cabin_full/i.test(txt)) return { t: 'Cabina no disponible', b: (det && det !== '409' ? det + '. ' : '') + 'Elige otra cabina en verde (Disponible).' };
+    if (/already_checked_out|check-?out ya finalizado/i.test(txt)) return { t: 'Check-out ya registrado', b: 'Esta cuenta ya fue liquidada y cerrada previamente.' };
+    if (/404|no encontrada|not found|err_reservation_not_found/i.test(txt)) return { t: 'Registro no encontrado', b: (det && det !== '404' ? det + '. ' : '') + 'Verifica que el folio de reservaci\u00f3n sea correcto.' };
+    if (/422|menor|edad|adulto|err_age_requirement/i.test(txt)) return { t: 'Validaci\u00f3n de pasajeros', b: det || 'Debe haber al menos un adulto titular mayor de 18 a\u00f1os.' };
+    if (/400|validaci|required|faltan|inv[a\u00e1]lid|err_validation/i.test(txt)) return { t: 'Datos incompletos o inv\u00e1lidos', b: det || 'Revisa los campos obligatorios antes de continuar.' };
+    if (/401|unauthorized|no autorizado/i.test(txt)) return { t: 'Sin autorizaci\u00f3n externa', b: 'El servicio vecino rechaz\u00f3 la credencial; se usar\u00e1 respaldo local.' };
+    if (/500|502|503|504|timeout|abort|red|conexi|failed to fetch/i.test(txt)) return { t: 'Fallo de comunicaci\u00f3n', b: 'Sin respuesta a tiempo del servidor o servicio vecino. Reintenta en unos segundos.' };
+    return { t: type === 'err' ? 'No se pudo completar' : 'Atenci\u00f3n', b: det || txt };
+  }
+  window.toast = function(msg, type = 'ok') {
+    const el = document.getElementById('toast');
+    if (!el && typeof _origToast === 'function') return _origToast(msg, type);
+    const info = _explain(msg, type);
+    el.style.maxWidth = '420px';
+    el.style.lineHeight = '1.45';
+    el.style.padding = '13px 16px';
+    el.innerHTML = info.t ? '<div style="font-weight:700;font-size:13px;margin-bottom:2px;">' + info.t + '</div><div style="font-weight:400;font-size:12px;opacity:.95;">' + info.b + '</div>' : info.b;
+    el.className = 'toast show ' + type;
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => { el.className = 'toast'; }, type === 'err' ? 6500 : type === 'warn' ? 4800 : 3200);
+  };
+})();
+</script>
 </body>
 </html>
