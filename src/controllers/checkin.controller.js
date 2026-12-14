@@ -106,7 +106,7 @@ export const luggage = async (req, res, next) => {
 export const checkout = async (req, res, next) => {
   try {
     const { checkInId, documentNumber, ctaDest, cvv, extraCharges } = req.body;
-    if (!checkInId) throw new Error('Missing required field: checkInId');
+    if (!checkInId) { const e = new Error('Missing required field: checkInId'); e.statusCode = 400; e.code = 'ERR_VALIDATION'; throw e; }
     const result = await checkinService.processCheckout(checkInId, documentNumber, ctaDest, cvv, extraCharges);
     res.status(200).json({ success: true, data: result });
   } catch (error) {

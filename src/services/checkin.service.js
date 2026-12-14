@@ -16,6 +16,7 @@ async function fetchExternalService(url, options = {}) {
   console.log(`[OUTBOUND REQUEST] -> ${options.method || 'GET'} ${url}`, options.body || '');
   const response = await fetch(url, {
     ...options,
+    signal: options.signal || AbortSignal.timeout(8000),
     headers: { 'Content-Type': 'application/json', ...options.headers },
   });
 
@@ -30,10 +31,11 @@ async function fetchExternalService(url, options = {}) {
   console.log(`[INBOUND RESPONSE] <- Status ${response.status} desde ${url}:`, data);
 
   if (!response.ok) {
-    const error = new Error(`Servicio externo respondió con error ${response.status}`);
+    const extMsg = String(data?.message || data?.mensaje || data?.motivo || data?.error || '').trim();
+    const error = new Error(extMsg ? `Servicio externo (${response.status}): ${extMsg}` : `Servicio externo respondi\u00f3 con error ${response.status}`);
     error.statusCode = response.status;
     error.externalData = data;
-    error.isBusinessRejection = response.status >= 400 && response.status < 500 && response.status !== 401;
+    error.isBusinessRejection = [400, 402, 409, 422].includes(response.status);
     throw error;
   }
 
@@ -1766,10 +1768,10 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
 
         if (bankResult?.success === false || bankResult?.status === 'DECLINED' || bankResult?.edoTr === 'RECHAZADA') {
           const rawMsg = String(bankResult?.message || bankResult?.mensaje || bankResult?.motivo || bankResult?.error || '').trim();
-          const e = new Error(rawMsg ? `Error de Banco: ${rawMsg}` : 'Error de Banco: Saldo insuficiente o transacción rechazada.');
+          const e = new Error(rawMsg ? `Error de Banco: ${rawMsg}` : 'Error de Banco: Saldo insuficiente o transacci\u00f3n rechazada.');
           e.code = 'ERR_PAYMENT_PENDING';
           e.statusCode = 402;
-          bankOffline = true;
+          throw e;
         }
       } catch (bankErr) {
         if (bankErr.code === 'ERR_PAYMENT_PENDING' || bankErr.isBusinessRejection || bankErr.statusCode === 402) {
