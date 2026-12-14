@@ -1571,8 +1571,8 @@ async function ejecutarCheckoutReal() {
   const cvvEl = $("#co-cvv");
   const ctaEl = $("#co-ctadest");
   const documentNumber = (docEl?.value || "").trim();
-  const cvv = (cvvEl?.value || "123").trim() || "123";
-  const ctaDest = (ctaEl?.value || "").trim() || "CTA-0005";
+  const cvv = (cvvEl?.value || "321").trim() || "321";
+  const ctaDest = (ctaEl?.value || "").trim() || "CTA-0011";
   const btn = document.querySelector('button[onclick="ejecutarCheckoutReal()"]');
   const origTxt = btn ? btn.textContent : "Liquidar y Cerrar";
   if (btn) { btn.disabled = true; btn.textContent = "Procesando salida..."; }
@@ -1852,7 +1852,7 @@ setInterval(() => {
           if (docInput && !docInput.value.trim()) docInput.value = bodyObj.documentNumber;
         }
         if (!bodyObj.cvv) {
-          bodyObj.cvv = (cvvInput && cvvInput.value.trim()) || '123';
+          bodyObj.cvv = (cvvInput && cvvInput.value.trim()) || '321';
           if (cvvInput && !cvvInput.value.trim()) cvvInput.value = bodyObj.cvv;
         }
         config = { ...config, body: JSON.stringify(bodyObj) };

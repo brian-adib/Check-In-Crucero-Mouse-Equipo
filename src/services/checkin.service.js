@@ -1684,11 +1684,13 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
   }
 
   const preCargosRes = await pool.query(
-    `SELECT cg.id_cargo, cg.descripcion, cg.monto
+    `SELECT DISTINCT cg.id_cargo, cg.descripcion, cg.monto, cb.id_cobro AS old_cobro_id, dp.id_deposito AS old_deposito_id
      FROM cargo cg
      JOIN cuenta cta ON cg.id_cuenta = cta.id_cuenta
      LEFT JOIN cobro cb ON cb.id_cargo = cg.id_cargo
-     WHERE cta.id_registro = $1 AND cb.id_cobro IS NULL`,
+     LEFT JOIN deposito dp ON dp.id_cobro = cb.id_cobro
+     WHERE cta.id_registro = $1
+       AND (cb.id_cobro IS NULL OR dp.estado = 'Pendiente' OR dp.folio_confirmacion LIKE 'PEND-%')`,
     [idRegistro]
   );
   const cargosInboundCabinas = preCargosRes.rows.length > 0
@@ -1809,7 +1811,16 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
       const fechaBanco = Number.isNaN(parsedFecha.getTime()) ? new Date() : parsedFecha;
 
 
-            const cargosParaLiquidar = cargosInboundCabinas.map((c) => ({
+            const oldDepIds = cargosInboundCabinas.map((c) => c.old_deposito_id).filter(Boolean);
+      const oldCobIds = cargosInboundCabinas.map((c) => c.old_cobro_id).filter(Boolean);
+      if (oldDepIds.length > 0) {
+        await client.query(`DELETE FROM deposito WHERE id_deposito = ANY($1::int[])`, [oldDepIds]);
+      }
+      if (oldCobIds.length > 0) {
+        await client.query(`DELETE FROM cobro WHERE id_cobro = ANY($1::int[])`, [oldCobIds]);
+      }
+
+      const cargosParaLiquidar = cargosInboundCabinas.map((c) => ({
         id_cargo: c.id_cargo,
         monto: Number(c.monto || 0),
       }));
