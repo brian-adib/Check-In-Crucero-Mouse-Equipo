@@ -1604,7 +1604,7 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
 
         const listaDanos = Array.isArray(estadoCab.danos) ? estadoCab.danos : [];
         const listaConsumos = Array.isArray(estadoCab.consumos) ? estadoCab.consumos : [];
-        const extrasList = Array.isArray(data.extraCharges) ? data.extraCharges : Array.isArray(data.cargosExtra) ? data.cargosExtra : [];
+        const extrasList = Array.isArray(extraCharges) ? extraCharges : [];
         const danosEnviar = [
           ...listaDanos,
           ...extrasList
