@@ -4,7 +4,7 @@ import QRCode from 'qrcode';
 const RESERVATIONS_URL = process.env.RESERVATIONS_URL || 'http://localhost:3001/api/reservations/confirm';
 const BANK_URL = process.env.BANK_URL || 'http://localhost:3002/api/bank/charge';
 const CABIN_AVAILABILITY_URL = process.env.CABIN_AVAILABILITY_URL || ('https://' + 'cabinas' + '.vercel.app/api/v1');
-const CABIN_CHECKOUT_URL = process.env.CABIN_CHECKOUT_URL || 'https://trycloudflare.com';
+const CABIN_CHECKOUT_URL = process.env.CABIN_CHECKOUT_URL || ('https://' + 'cabinas' + '.vercel.app/api/v1/cabinas');
 const BOARDING_URL = process.env.BOARDING_URL || 'https://vercel.app';
 const LUGGAGE_URL = process.env.LUGGAGE_URL || 'https://vercel.app';
 
@@ -1603,9 +1603,27 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
         const estadoCab = await fetchExternalService(`${cleanBase}/${extId}/estado`);
 
         const listaDanos = Array.isArray(estadoCab.danos) ? estadoCab.danos : [];
+        const listaConsumos = Array.isArray(estadoCab.consumos) ? estadoCab.consumos : [];
+        const extrasList = Array.isArray(data.extraCharges) ? data.extraCharges : Array.isArray(data.cargosExtra) ? data.cargosExtra : [];
+        const danosEnviar = [
+          ...listaDanos,
+          ...extrasList
+            .filter((x) => /da[nñ]o|rot|aver/i.test(String(x.descripcion || x.concepto || '')))
+            .map((x) => ({ descripcion: String(x.descripcion || x.concepto || 'Daño en cabina'), monto: Number(x.monto || 0) })),
+        ];
+        const consumosEnviar = [
+          ...listaConsumos,
+          ...extrasList
+            .filter((x) => !/da[nñ]o|rot|aver/i.test(String(x.descripcion || x.concepto || '')))
+            .map((x) => ({ descripcion: String(x.descripcion || x.concepto || 'Consumo a bordo'), monto: Number(x.monto || 0) })),
+        ];
         await fetchExternalService(`${cleanBase}/${extId}/salida`, {
           method: 'POST',
-          body: JSON.stringify({ dano: listaDanos.length > 0 }),
+          body: JSON.stringify({
+            consumos: consumosEnviar,
+            danos: danosEnviar,
+            encargado: 'Recepción Check-Out E11',
+          }),
         });
 
         const sumaDanos = listaDanos.reduce((acc, d) => acc + Number(d?.costo || d?.monto || d?.precio || 0), 0);
@@ -1854,8 +1872,13 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
 
     if (idCabina) {
       await client.query(`ALTER TABLE cabina ALTER COLUMN estado TYPE VARCHAR(30)`);
-      const nuevoEstadoSalida = hasCharges ? 'Mantenimiento' : 'Limpieza';
-      const nuevoEstatusOp = hasCharges ? 'LIBRE \u00b7 MANTENIMIENTO' : 'LIBRE \u00b7 LIMPIEZA';
+      const tieneDanosFisicos = Boolean(
+        cabinReport?.existen_danos ||
+        (Array.isArray(cabinReport?.danos) && cabinReport.danos.length > 0) ||
+        cargosInboundCabinas.some((c) => /da[n\u00f1]o|rot|aver/i.test(String(c.descripcion || '')))
+      );
+      const nuevoEstadoSalida = tieneDanosFisicos ? 'Mantenimiento' : 'Limpieza';
+      const nuevoEstatusOp = tieneDanosFisicos ? 'LIBRE \u00b7 MANTENIMIENTO' : 'LIBRE \u00b7 LIMPIEZA';
       await client.query(
         `UPDATE Cabina SET estado = $1, estatus_operativo = $2, en_mantenimiento = true WHERE id_cabina = $3`,
         [nuevoEstadoSalida, nuevoEstatusOp, idCabina]
