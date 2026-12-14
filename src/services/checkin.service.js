@@ -1527,6 +1527,12 @@ export const getCheckInAccountDetail = async (checkInId) => {
   const totalPendiente = cargosPendientes.reduce((acc, c) => acc + Number(c.monto || 0), 0);
   const totalPagado = cargosPagados.reduce((acc, c) => acc + Number(c.monto || 0), 0);
 
+  if (info.id_cuenta && cargosPendientes.length > 0 && info.estado_cuenta === 'Cerrada') {
+    await pool.query("UPDATE cuenta SET estado = 'Abierta', fecha_cierre = NULL WHERE id_cuenta = $1", [info.id_cuenta]);
+    info.estado_cuenta = 'Abierta';
+    info.fecha_cierre = null;
+  }
+
   return {
     ...info,
     cargos: cargosRes.rows,
@@ -1878,11 +1884,19 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
         : `Check-out successful. Extra charge of $${totalACobrar} processed for: ${resumenConceptos}`;
     }
 
-    const estadoCuentaFinal = pendingCharge ? 'Pendiente' : 'Cerrada';
-    await client.query(`UPDATE cuenta SET estado = $1, fecha_cierre = CURRENT_TIMESTAMP WHERE id_cuenta = $2`, [
-      estadoCuentaFinal,
-      idCuenta,
-    ]);
+    const sinPagarRes = await client.query(
+      `SELECT COUNT(*)::int AS pendientes
+       FROM cargo cg
+       LEFT JOIN cobro cb ON cb.id_cargo = cg.id_cargo
+       WHERE cg.id_cuenta = $1 AND cb.id_cobro IS NULL`,
+      [idCuenta]
+    );
+    const quedanSinLiquidar = Number(sinPagarRes.rows[0]?.pendientes || 0) > 0;
+    const estadoCuentaFinal = pendingCharge ? 'Pendiente' : quedanSinLiquidar ? 'Abierta' : 'Cerrada';
+    await client.query(
+      `UPDATE cuenta SET estado = $1, fecha_cierre = CASE WHEN $1 = 'Cerrada' THEN CURRENT_TIMESTAMP ELSE NULL END WHERE id_cuenta = $2`,
+      [estadoCuentaFinal, idCuenta]
+    );
 
     if (idCabina) {
       await client.query(`ALTER TABLE cabina ALTER COLUMN estado TYPE VARCHAR(30)`);
