@@ -1894,7 +1894,7 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
     const quedanSinLiquidar = Number(sinPagarRes.rows[0]?.pendientes || 0) > 0;
     const estadoCuentaFinal = pendingCharge ? 'Pendiente' : quedanSinLiquidar ? 'Abierta' : 'Cerrada';
     await client.query(
-      `UPDATE cuenta SET estado = $1, fecha_cierre = CASE WHEN $1 = 'Cerrada' THEN CURRENT_TIMESTAMP ELSE NULL END WHERE id_cuenta = $2`,
+      `UPDATE cuenta SET estado = $1::text, fecha_cierre = CASE WHEN $1::text = 'Cerrada' THEN CURRENT_TIMESTAMP ELSE NULL END WHERE id_cuenta = $2`,
       [estadoCuentaFinal, idCuenta]
     );
 
