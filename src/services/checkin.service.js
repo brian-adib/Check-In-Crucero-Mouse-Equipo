@@ -735,7 +735,7 @@ export const assignCabin = async (data) => {
           try {
             const apiV1Root = cleanBase.replace(/\/cabinas$/i, '');
             const bloqSet = new Set(Array.isArray(infoCab?.fechasNoDisponibles) ? infoCab.fechasNoDisponibles : []);
-            const cursor = new Date();
+            const cursor = new Date(Date.now() - 7 * 3600 * 1000);
             while (bloqSet.has(cursor.toISOString().slice(0, 10))) {
               cursor.setUTCDate(cursor.getUTCDate() + 1);
             }
