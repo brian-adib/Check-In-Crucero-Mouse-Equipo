@@ -1344,7 +1344,7 @@ function renderCheckout() {
         </div>
         <div style="max-width:120px;">
           <label for="co-cvv">CVV</label>
-          <input id="co-cvv" type="password" maxlength="4" placeholder="654">
+          <input id="co-cvv" type="password" maxlength="4" placeholder="321">
         </div>
         <div>
           <label for="co-ctadest">Cuenta Destino / ID Cliente (opcional)</label>
@@ -1848,7 +1848,7 @@ setInterval(() => {
         const docInput = document.getElementById('co-doc');
         const cvvInput = document.getElementById('co-cvv');
         if (!bodyObj.documentNumber) {
-          bodyObj.documentNumber = (docInput && docInput.value.trim()) || '4509111122223335';
+          bodyObj.documentNumber = (docInput && docInput.value.trim()) || '4509111122223334';
           if (docInput && !docInput.value.trim()) docInput.value = bodyObj.documentNumber;
         }
         if (!bodyObj.cvv) {

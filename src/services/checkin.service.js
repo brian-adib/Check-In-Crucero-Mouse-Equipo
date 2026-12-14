@@ -894,7 +894,7 @@ export const assignCabin = async (data) => {
   }
 
   if (esUpgrade && montoUpgrade > 0) {
-    const tarjetaCliente = '4509111122223335';
+    const tarjetaCliente = '4509111122223334';
     upgradeCharge = await processPayment({
       checkInId: idRegistro,
       amount: montoUpgrade,
@@ -1573,10 +1573,10 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
 
 
   const docLimpio = String(
-    documentNumber || '4509111122223335'
+    documentNumber || '4509111122223334'
   ).trim();
   const ultimos4 = docLimpio.slice(-4).padStart(4, '0');
-  const cuentaDestino = String(ctaDest || 'CTA-0005').trim();
+  const cuentaDestino = String(ctaDest || 'CTA-0011').trim();
   const targetCabinCheckoutUrl = (process.env.CABIN_CHECKOUT_URL || CABIN_CHECKOUT_URL).trim();
   const targetBankUrl = (process.env.BANK_URL || BANK_URL).trim();
 
@@ -1670,9 +1670,9 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
   const manualList = Array.isArray(extraCharges) ? extraCharges : [];
   const manualTotal = manualList.reduce((acc, it) => acc + Number(it?.monto || 0), 0);
 
-  // Sincronizar automáticamente cualquier reporte pendiente en Cabinas E10 antes de calcular el cobro total
+  let accountSnap = { cargosPendientes: [] };
   try {
-    await getCheckInAccountDetail(idRegistro);
+    accountSnap = await getCheckInAccountDetail(idRegistro);
   } catch (syncErr) {
     console.warn(`[CHECKOUT SYNC] Aviso al sincronizar cuenta previa: ${syncErr.message}`);
   }
@@ -1685,7 +1685,13 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
      WHERE cta.id_registro = $1 AND cb.id_cobro IS NULL`,
     [idRegistro]
   );
-  const cargosInboundCabinas = preCargosRes.rows;
+  const cargosInboundCabinas = preCargosRes.rows.length > 0
+    ? preCargosRes.rows
+    : (accountSnap.cargosPendientes || []).map((c) => ({
+        id_cargo: c.id_cargo,
+        descripcion: c.descripcion,
+        monto: Number(c.monto || 0),
+      }));
   const totalInboundCabinas = cargosInboundCabinas.reduce((acc, c) => acc + Number(c.monto || 0), 0);
 
   const repInfo = cabinReport || {};
@@ -1760,7 +1766,7 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
           body: JSON.stringify({
             numTarjeta: docLimpio,
             nomCompleto: nombrePasajero || 'Pasajero Check-out',
-            CVV: String(cvv || '654'),
+            CVV: String(cvv || '321'),
             ctaDest: cuentaDestino,
             Monto: Number(totalACobrar),
           }),
