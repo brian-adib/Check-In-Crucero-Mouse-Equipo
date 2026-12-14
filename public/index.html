@@ -322,6 +322,8 @@ button[onclick*="toggleTrace"], #trace-fab, .trace-btn {
   table{display:block;overflow-x:auto;white-space:nowrap}
 }
 .f011-box{background:#fff;color:#111;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;margin-top:14px}.f011-head{background:#0b3b60;color:#fff;padding:16px 20px;display:flex;justify-content:space-between;align-items:center}.f011-head h4{margin:0;font-size:15px;text-transform:uppercase}.f011-tbl{width:100%;border-collapse:collapse;font-size:13px}.f011-tbl th,.f011-tbl td{border:1px solid #cbd5e1;padding:9px 12px;text-align:left}.f011-tbl th{background:#f1f5f9;color:#0b3b60;width:36%;font-weight:700}
+.tag.occ{background:#dbeafe;color:#1d4ed8}
+.tag.lmp{background:#fef3c7;color:#b45309}
 </style>
 </head>
 <body>
@@ -993,40 +995,54 @@ async function cargarCabinasEnVivoWizard() {
   const grid = document.getElementById('live-cabins-grid');
   if (!grid) return;
   try {
-    const res = await fetch('/api/check-in/cabins');
-    const json = await res.json();
-    const lista = json.success && Array.isArray(json.data) ? json.data : [];
-    if (lista.length === 0) {
-      grid.innerHTML = `<p class="mut">Sin cabinas disponibles en catálogo.</p>`;
-      return;
-    }
-    CABS = lista.map(c => ({ id: c.id_cabina, num: (c.num_cabina || c.num || c.numero || c.id_cabina), estado: c.estado })); actualizarMiniCabinas(CABS);
-    grid.innerHTML = lista.map(c => {
-      const est = String(c.estado || 'Disponible');
-      const isMaint = est === 'Mantenimiento' || est === 'Mantto' || c.en_mantenimiento;
-      const isOcc = est === 'Ocupada';
-      const num = String((c.num_cabina || c.num || c.numero || c.id_cabina) || '').trim();
-      const preasignada = W?.cabPreasignada && String(W.cabPreasignada).trim() === num;
-      const disabled = isMaint || (isOcc && !preasignada);
-      const tagCls = isMaint ? 'err' : (isOcc && !preasignada ? 'warn' : 'ok');
-      const labelEst = preasignada ? 'Preasignada' : (isMaint ? 'Mantenimiento' : (isOcc ? 'Ocupada' : 'Disponible'));
-      const inp = document.getElementById('cabin-id-input');
-      if (preasignada && inp && !inp.value) inp.value = num;
-      const selected = String(inp?.value || W?.cabinInputId || (preasignada ? num : '')).trim() === num;
+    const res = await fetch('/api/check-in/cabins?t=' + Date.now(), { cache: 'no-store' });
+    const data = await res.json();
+    if (!data.success || !Array.isArray(data.data)) throw new Error();
+    CABS = data.data;
+    actualizarMiniCabinas(CABS);
+
+    grid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(225px, 1fr))';
+    grid.style.gap = '12px';
+
+    grid.innerHTML = data.data.map(c => {
+      const estRaw = String(c.estado || '').toLowerCase();
+      const ocupRaw = String(c.ocupacion || '').toUpperCase();
+      const condRaw = String(c.condicion || '').toUpperCase();
+
+      const esOcupada = estRaw.includes('ocup') || ocupRaw === 'OCUPADA';
+      const esLimpieza = estRaw.includes('limp') || condRaw === 'LIMPIEZA';
+      const esMantto = estRaw.includes('mant') || condRaw === 'MANTENIMIENTO';
+      const libre = !esOcupada && !esLimpieza && !esMantto;
+
+      const labelEst = esOcupada ? 'Ocupada' : esLimpieza ? 'Limpieza' : esMantto ? 'Mantenimiento' : 'Disponible';
+      const tagCls = esOcupada ? 'occ' : esLimpieza ? 'lmp' : esMantto ? 'err' : 'ok';
+      const selected = String(W?.cabinInputId || '') === String(c.num_cabina);
+
+      const borderCol = selected
+        ? 'var(--gold)'
+        : esOcupada
+        ? '#93c5fd'
+        : esLimpieza
+        ? '#fcd34d'
+        : esMantto
+        ? '#fca5a5'
+        : 'var(--line)';
+      const bgCol = selected ? '#fef9ee' : libre ? '#ffffff' : '#f8fafc';
+
       return `
-        <button type="button" class="opt" aria-pressed="${selected}" ${disabled ? 'disabled style="opacity:0.55;cursor:not-allowed;"' : ''}
-          title="${disabled ? 'Cabina no disponible para asignación' : 'Seleccionar cabina ' + num}"
-          onclick="document.getElementById('cabin-id-input').value='${num}'; document.querySelectorAll('#live-cabins-grid .opt').forEach(b=>b.setAttribute('aria-pressed','false')); this.setAttribute('aria-pressed','true');">
-          <div>
-            <b>Cabina ${num}</b><br>
-            <small class="mut">${c.categoria_tipo || 'Estándar'} · ${c.capacidad || 2} pax</small>
+        <button type="button" ${libre ? '' : 'disabled'}
+          onclick="document.getElementById('cabin-id-input').value='${c.num_cabina}'; W.cabinInputId='${c.num_cabina}'; cargarCabinasEnVivoWizard();"
+          style="text-align:left;padding:14px 16px;border:1.5px solid ${borderCol};border-radius:12px;background:${bgCol};cursor:${libre ? 'pointer' : 'not-allowed'};opacity:${libre ? '1' : '0.85'};display:flex;justify-content:space-between;align-items:center;gap:10px;transition:all .15s;">
+          <div style="min-width:0;">
+            <div style="font-size:15px;font-weight:700;color:var(--ink);line-height:1.25;">Cabina ${c.num_cabina}</div>
+            <div class="mut" style="font-size:12px;margin-top:3px;">${c.categoria_tipo || 'Est\u00e1ndar'} &middot; ${c.capacidad || 2} pax</div>
           </div>
-          <span class="tag ${tagCls}">${labelEst}</span>
+          <span class="tag ${tagCls}" style="flex-shrink:0;font-size:11px;padding:4px 10px;">${labelEst}</span>
         </button>
       `;
     }).join('');
   } catch {
-    grid.innerHTML = `<p class="mut">No se pudo obtener estado en vivo; ingresa el número manualmente (101-108).</p>`;
+    grid.innerHTML = `<p class="mut">No se pudo obtener estado en vivo; ingresa el n\u00famero manualmente (101-108).</p>`;
   }
 }
 
