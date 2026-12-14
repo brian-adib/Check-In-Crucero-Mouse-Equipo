@@ -894,7 +894,7 @@ export const assignCabin = async (data) => {
   }
 
   if (esUpgrade && montoUpgrade > 0) {
-    const tarjetaCliente = paxData.ultimos4_tarj ? `453200000000${paxData.ultimos4_tarj}` : '4532015112830366';
+    const tarjetaCliente = '4509111122223335';
     upgradeCharge = await processPayment({
       checkInId: idRegistro,
       amount: montoUpgrade,
@@ -1573,7 +1573,7 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
 
 
   const docLimpio = String(
-    documentNumber || (ultimos4Guardados ? `453200000000${ultimos4Guardados}` : '4532015112830366')
+    documentNumber || '4509111122223335'
   ).trim();
   const ultimos4 = docLimpio.slice(-4).padStart(4, '0');
   const cuentaDestino = String(ctaDest || 'CTA-0005').trim();
@@ -1760,7 +1760,7 @@ export const processCheckout = async (checkInId, documentNumber, ctaDest, cvv, e
           body: JSON.stringify({
             numTarjeta: docLimpio,
             nomCompleto: nombrePasajero || 'Pasajero Check-out',
-            CVV: String(cvv || '123'),
+            CVV: String(cvv || '654'),
             ctaDest: cuentaDestino,
             Monto: Number(totalACobrar),
           }),
